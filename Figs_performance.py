@@ -77,7 +77,7 @@ class Plots:
             # -- plot
             plt.plot(range(len(vector)), vector, label=label, alpha=0.5, color=color)
 
-    def meta_ang(self, test, save_dir, test_name, labels, verbose=False, color=[None], moving_avg=True, xlim=[0, 500], ylim=[0, 110]):
+    def meta_ang(self, test, save_dir, test_name, labels, verbose=False, color=[None], moving_avg=True, xlim=[0, 600], ylim=[0, 110]):
         """
             plot alignment angles
         :param test: name of the test data's storing folder
