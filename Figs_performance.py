@@ -378,3 +378,71 @@ plt.close()
 
 # -- Tab 1: alignment angles for F_eHebb
 my_plot.meta_ang('./F_eHebb_angles', None, None, ['a_0', 'a_1', 'a_2'], verbose=True)
+
+# -- Fig reviewer 2 response:
+plt.subplots(figsize=(14.1, 12.5))
+my_plot.meta_acc('F_bio', None, 'F_bio', label=['bio'], vis=False, color=['k'])
+my_plot.meta_acc('F_Oja', './fig_rev2', 'F_Oja', label=['Oja'], legend=True, vis=True, color=['r'])
+
+plt.xlabel('Episodes')
+plt.ylabel('Meta-accuracy')
+plt.yticks([0, .2, .4, .6, .7, .8, 1])
+
+sns.despine()
+plt.tight_layout()
+plt.savefig('./F_bio_vs_Oja.pdf', bbox_inches='tight')
+plt.close()
+
+# -- Fig S1: Benchmarks MNIST
+plt.subplots(figsize=(14.1, 4.37))
+
+plt.subplot(1, 2, 1)
+my_plot.meta_acc('benchmark_Supp', './fig_benchmarks', 'fig_benchmarks', legend=True,
+                 label=['BP', 'FA', 'bio', 'DFA'], color=['k', 'lightgray', 'r', 'b'], vis=True, xlim=[0, 5000])
+plt.xlabel('No. training data')
+plt.ylabel('Accuracy')
+plt.yticks([0, .2, .4, .6, .8, 1])
+plt.legend()
+
+sns.despine()
+plt.tight_layout()
+plt.savefig('./benchmarks_Supp.pdf', bbox_inches='tight')
+plt.close()
+
+# -- Fig S4: Benchmarks FashionMNIST
+plt.subplots(figsize=(14.1, 4.37))
+
+plt.subplot(1, 2, 1)
+my_plot.meta_acc('benchmark_FashionMNIST', './', 'benchmark_FashionMNIST', legend=True,
+                 label=['BP', 'Oja', 'FA'], color=['k', 'r', 'lightgray'], vis=True, xlim=[0, 5000])
+plt.xlabel('No. training data')
+plt.ylabel('Accuracy')
+plt.yticks([0, .2, .4, .6, .8, 1])
+plt.legend()
+
+sns.despine()
+plt.tight_layout()
+plt.savefig('./benchmarks_FashionMNIST.pdf', bbox_inches='tight')
+plt.close()
+
+# -- Fig S5: L2 and no regularization
+plt.subplots(figsize=(14.1, 4.37))
+
+plt.subplot(1, 2, 1)
+my_plot.meta_param('F_pool_lam0', [1, 2, 3, 4, 5, 6, 7, 8, 9], [1, 2, 3, 4, 5, 6, 7, 8, 9], './fig_penalization',
+                   'penalization', ylim=[-0.02, 0.015], legend=False)
+plt.xlabel('Episodes')
+plt.ylabel('Meta-parameter')
+plt.title(r'$\mathbf{a}$', x=-.22, fontsize=21)
+
+plt.subplot(1, 2, 2)
+my_plot.meta_param('F_pool_L2', [1, 2, 3, 4, 5, 6, 7, 8, 9], [1, 2, 3, 4, 5, 6, 7, 8, 9], './fig_penalization',
+                   'penalization', ncol=4, loc='lower right', ylim=[-0.02, 0.015])
+plt.xlabel('Episodes')
+plt.ylabel('Meta-parameter')
+plt.title(r'$\mathbf{b}$', x=-.22, fontsize=21)
+
+sns.despine()
+plt.tight_layout()
+plt.savefig('./penalization.pdf', bbox_inches='tight')
+plt.close()
