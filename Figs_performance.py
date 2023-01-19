@@ -6,7 +6,7 @@ import matplotlib.pyplot as plt
 
 
 class Plots:
-    def __init__(self, res_dir, save_dirs, show=True):
+    def __init__(self, res_dir, show=True):
         self.res_dir = res_dir
         self.show = show
 
@@ -242,10 +242,7 @@ class Plots:
                  plot_name='{}_orthonormality')
 
 
-save_dirs = ['./fig_F_pool', './fig_F_eHebb', './fig_F_bio', './fig_F_Oja']
-my_plot = Plots(res_dir='./results',
-                save_dirs=[*save_dirs, './fig_F_pseudo_performance', './fig_F_pseudo_convergence',
-                           './fig_F_pseudo_alignment', './fig_benchmarks', './fig_orth'], show=False)
+my_plot = Plots(res_dir='./results', show=False)
 
 sns.set(context='paper', style='white', font_scale=1.85, rc={"lines.linewidth": 2.5})
 sns.set_palette('muted')
@@ -312,6 +309,7 @@ plt.close()
 
 vec = [[1, 2, 3, 4, 5, 6, 7, 8, 9], [1], [1, 2], [1]]
 # -- Figs 4, 5, S2, 7: Performance tests for F_pool, F_eHebb, F_bio, and F_Oja
+save_dirs = ['./fig_F_pool', './fig_F_eHebb', './fig_F_bio', './fig_F_Oja']
 meta_idx = [[1, 2, 3, 4, 5, 6, 7, 8, 9], [2], [2, 9], [9]]
 save_vec = ['./F_pool.eps', './F_eHebb.pdf', './F_bio.pdf', './F_Oja.pdf']
 ncol_vec = [3, 1, 1, 1]
@@ -354,7 +352,6 @@ for idx, save_dir in enumerate(save_dirs):
     sns.despine()
     plt.tight_layout()
     plt.savefig(save_vec[idx], bbox_inches='tight')
-    # plt.show()
 
     plt.close()
 
@@ -373,7 +370,6 @@ for idx, name in enumerate(['F_pseudo', 'F_eHebb', 'F_Oja', 'F_BP']):
 sns.despine()
 plt.tight_layout()
 plt.savefig('./orth.pdf', bbox_inches='tight')
-# plt.show()
 plt.close()
 
 # -- Tab 1: alignment angles for F_eHebb
