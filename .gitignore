@@ -1,1 +1,7 @@
 .DS_Store
+.idea/*
+*pdf
+*eps
+results/*
+__pycache__/*
+tests/*
