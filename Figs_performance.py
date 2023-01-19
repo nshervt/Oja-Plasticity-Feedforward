@@ -22,7 +22,7 @@ class Plots:
 
         return ret[period - 1:] / period
 
-    def vis(self, save_dir, test_name, legend=False, ncol=None, loc=None, ylim=None, xlim=[0, 500], plot_name='{}'):
+    def vis(self, save_dir, test_name, legend=False, ncol=None, loc=None, ylim=None, xlim=[0, 600], plot_name='{}'):
         """
             Visualize plots.
         :param save_dir: saving directory
@@ -115,7 +115,7 @@ class Plots:
             # except FileNotFoundError:
             #     pass
 
-    def meta_acc(self, test, save_dir, test_name, legend=False, label=[None], color=[None], moving_avg=True, xlim=[0, 500],
+    def meta_acc(self, test, save_dir, test_name, legend=False, label=[None], color=[None], moving_avg=True, xlim=[0, 600],
                  ylim=[0, 1], vis=True):
         """
             plot accuracy
@@ -145,7 +145,7 @@ class Plots:
         else:
             pass
 
-    def meta_loss(self, test, save_dir, test_name, legend=False, label=None, color=[None], moving_avg=True, xlim=[0, 500],
+    def meta_loss(self, test, save_dir, test_name, legend=False, label=None, color=[None], moving_avg=True, xlim=[0, 600],
                   ylim=[0, 3], vis=True):
         """
             plot loss
@@ -177,8 +177,8 @@ class Plots:
         else:
             pass
 
-    def meta_param(self, test, vec, meta_idx, save_dir, test_name, label=r'$\theta_{0}$', color=None, xlim=[0, 500],
-                   ncol=3, loc=None, ylim=None, vis=True):
+    def meta_param(self, test, vec, meta_idx, save_dir, test_name, label=r'$\theta_{0}$', color=None, xlim=[0, 600],
+                   ncol=3, loc=None, ylim=None, vis=True, legend=True):
         """
             plot meta-parameters
         :param test: name of the test data's storing folder
@@ -214,7 +214,7 @@ class Plots:
         else:
             pass
 
-    def meta_orth_err(self, test, labels, save_dir, test_name, moving_avg=True, xlim=[0, 500], ylim=[0, 40000]):
+    def meta_orth_err(self, test, labels, save_dir, test_name, moving_avg=True, xlim=[0, 600], ylim=[0, 45000]):
         """
             plot othonormality error
         :param test: name of the test data's storing folder
