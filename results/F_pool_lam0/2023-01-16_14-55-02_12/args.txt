@@ -1,0 +1,25 @@
+gpu_mode : 1
+database : emnist
+dim : 28
+test_name : Tests_Jan_16/Tests/fbk_20
+episodes : 900
+K : 50
+Q : 10
+M : 5
+lr_meta_fwd : 0.0005
+lr_meta_fbk : 0.005
+a : 0.001
+b : 0.0
+c : 0.0
+d : 0.0
+e : 0.0
+f : 0.0
+g : 0.0
+h : 0.0
+i : 0.0
+res : results
+vec : ['1', '2', '3', '4', '5', '6', '7', '8', '9']
+fbk : fix
+res_dir : /afs/crc.nd.edu/user/n/nshervan/Private/Research/MetaPlasticity/results/trunk/Tests_Jan_16/Tests/fbk_20/2023-01-16_14-55-02_12
+device : cuda
+evl : False
