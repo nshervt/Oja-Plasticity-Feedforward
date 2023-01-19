@@ -254,8 +254,8 @@ sns.set_palette('muted')
 plt.subplots(figsize=(14.1, 4.37))
 
 plt.subplot(1, 2, 1)
-my_plot.meta_acc('benchmark', './fig_benchmarks', 'fig_benchmarks', legend=True,
-                 label=['BP', 'FA'], color=['k', 'lightgray'], vis=True, xlim=[0, 5000])
+my_plot.meta_acc('benchmark', './fig_benchmarks', 'fig_benchmarks', legend=True, label=['BP', 'FA', 'bio'],
+                 color=['k', 'lightgray', 'r'], vis=True, xlim=[0, 5000])
 plt.xlabel('No. training data')
 plt.ylabel('Accuracy')
 plt.yticks([0, .2, .4, .6, .8, 1])
@@ -275,7 +275,7 @@ plt.savefig('./benchmarks.pdf', bbox_inches='tight')
 plt.close()
 
 # -- Fig 3: F_pseudo performance
-plt.subplots(figsize=(14.1, 8.5))  # (14, 12.6)
+plt.subplots(figsize=(14.1, 8.5))
 
 plt.subplot(2, 2, 1)
 my_plot.meta_acc('F_BP', None, 'F_BP', vis=False, color=['k'])
@@ -314,13 +314,12 @@ vec = [[1, 2, 3, 4, 5, 6, 7, 8, 9], [1], [1, 2], [1]]
 # -- Figs 4, 5, S2, 7: Performance tests for F_pool, F_eHebb, F_bio, and F_Oja
 save_dirs = ['./fig_F_pool', './fig_F_eHebb', './fig_F_bio', './fig_F_Oja']
 meta_idx = [[1, 2, 3, 4, 5, 6, 7, 8, 9], [2], [2, 9], [9]]
-save_vec = ['./F_pool.eps', './F_eHebb.pdf', './F_bio.pdf', './F_Oja.pdf']
+save_vec = ['./F_pool.pdf', './F_eHebb.pdf', './F_bio.pdf', './F_Oja.pdf']
 ncol_vec = [3, 1, 1, 1]
 loc_vec = ['lower left', 'center right', 'center right', 'center right']
 label_vec = ['pool', 'eHebb', 'bio', 'Oja']
 
 for idx, save_dir in enumerate(save_dirs):
-    # plt.subplots(figsize=(14.1, 9.8))
     plt.subplots(figsize=(14.1, 8.5))
 
     plt.subplot(2, 2, 1)
