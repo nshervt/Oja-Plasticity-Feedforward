@@ -215,7 +215,7 @@ class Plots:
 
         # -- visualize
         if vis:
-            self.vis(save_dir, test_name, legend=True, ncol=ncol, loc=loc, ylim=ylim, xlim=xlim, plot_name='{}_param')
+            self.vis(save_dir, test_name, legend=legend, ncol=ncol, loc=loc, ylim=ylim, xlim=xlim, plot_name='{}_param')
         else:
             pass
 
