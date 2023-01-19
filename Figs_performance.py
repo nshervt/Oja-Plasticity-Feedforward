@@ -206,7 +206,10 @@ class Plots:
 
             # -- other meta-parameters
             for i, idx in enumerate(vec):
-                plt.plot(range(len(y)), y[:, 2+idx], label=r'$\theta_{{{}}}$'.format(meta_idx[i]))
+                if meta_idx[i] == 9:  # in response to reviewer #1
+                    plt.plot(range(len(y)), -y[:, 2+idx], label=r'$\theta_{{{}}}$'.format(meta_idx[i]))
+                else:
+                    plt.plot(range(len(y)), y[:, 2+idx], label=r'$\theta_{{{}}}$'.format(meta_idx[i]))
 
         # -- visualize
         if vis:
