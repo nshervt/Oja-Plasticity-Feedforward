@@ -310,8 +310,8 @@ plt.tight_layout()
 plt.savefig('./F_pseudo.pdf', bbox_inches='tight')
 plt.close()
 
-# -- Figs 4, 5, 6, 8: F_pool, F_bio, F_eHebb, and F_Oja's  performances
 vec = [[1, 2, 3, 4, 5, 6, 7, 8, 9], [1], [1, 2], [1]]
+# -- Figs 4, 5, S2, 7: Performance tests for F_pool, F_eHebb, F_bio, and F_Oja
 meta_idx = [[1, 2, 3, 4, 5, 6, 7, 8, 9], [2], [2, 9], [9]]
 save_vec = ['./F_pool.eps', './F_eHebb.pdf', './F_bio.pdf', './F_Oja.pdf']
 ncol_vec = [3, 1, 1, 1]
@@ -358,7 +358,7 @@ for idx, save_dir in enumerate(save_dirs):
 
     plt.close()
 
-# -- Fig 9: Orthonormality error
+# -- Fig 8: Orthonormality error
 plt.subplots(figsize=(14.1, 8.5))
 titles = [r'$\mathbf{a}$', r'$\mathbf{b}$', r'$\mathbf{c}$', r'$\mathbf{d}$']
 name_vec = ['FA', r'$\mathcal{F}^{\ eHebb}$', r'$\mathcal{F}^{\ Oja}$', 'BP']
