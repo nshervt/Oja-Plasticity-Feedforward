@@ -58,7 +58,7 @@ class Plots:
         #     plt.savefig(os.path.join(save_dir, plot_name.format(test_name)), bbox_inches='tight')
         # plt.close()
 
-    def plot(self, moving_avg, vector, label=None, color=None, period=11):
+    def plot(self, moving_avg, vector, label=None, color=None, linestyle=None, period=11):
         """
             Plot data.
         :param moving_avg: use moving average for plotting (Boolean)
@@ -72,10 +72,10 @@ class Plots:
             z = self.comp_moving_avg(vector, period)
 
             # -- plot
-            plt.plot(np.array(range(len(z))) + int((period - 1) / 2), z, label=label, color=color)
+            plt.plot(np.array(range(len(z))) + int((period - 1) / 2), z, label=label, color=color, linestyle=linestyle)
         else:
             # -- plot
-            plt.plot(range(len(vector)), vector, label=label, alpha=0.5, color=color)
+            plt.plot(range(len(vector)), vector, label=label, alpha=0.5, color=color, linestyle=linestyle)
 
     def meta_ang(self, test, save_dir, test_name, labels, verbose=False, color=[None], moving_avg=True, xlim=[0, 600], ylim=[0, 110]):
         """
@@ -105,6 +105,8 @@ class Plots:
                 # -- visualize
                 self.vis(save_dir, test_name, legend=True, loc='lower left', ylim=ylim, xlim=xlim,
                          plot_name='{}_alignment')
+
+                self.plot(moving_avg, 90 * np.ones(len(y[i])), color='lightgray', linestyle='dashed', label=None)
             else:
                 # -- return averaged angles after a burn-in period
                 burn_in = 100
