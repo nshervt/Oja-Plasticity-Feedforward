@@ -4,7 +4,9 @@ import numpy as np
 import seaborn as sns
 import matplotlib.pyplot as plt
 
-np.random.seed(3)
+from scipy.stats import mannwhitneyu
+
+np.random.seed(5)
 
 
 class Plot:
@@ -519,37 +521,75 @@ def main():
     plt.savefig('./meta_pool_reg.pdf', bbox_inches='tight')
     plt.close()
 
+    """ Figure S7 """
+    plt.subplots(figsize=(14.1, 8.5))
+
+    meta_FA_acc, _, _, _, _ = my_plot.load_data('meta_FA')
+    meta_eHebb_acc, _, _, _, _ = my_plot.load_data('meta_eHebb')
+    meta_Oja_acc, _, _, _, _ = my_plot.load_data('meta_Oja')
+    meta_bio_acc, _, _, _, _ = my_plot.load_data('meta_bio')
+    meta_pool_acc, _, _, _, _ = my_plot.load_data('meta_pool')
+
+    # -- plot p-value FA vs eHebb
+    plt.subplot(2, 2, 1)
+
+    _, p = mannwhitneyu(meta_FA_acc, meta_eHebb_acc, axis=0, alternative='less', method='asymptotic')
+
+    plt.plot(range(len(p)), p)
+    plt.plot(range(meta_FA_acc.shape[1]), 0.05 * np.ones(meta_FA_acc.shape[1]), color='lightgray', linestyle='dashed')
+    plt.xlabel('Episodes')
+    plt.ylabel('p-value')
+    plt.title(r'$\mathbf{a}$', x=-.22, fontsize=21)
+    plt.text(150, 0.042, r'$\mathcal{F}^{\ eHebb}$', fontsize=21)
+    plt.xlim([-5, 601])
+    plt.ylim([-0.0005, 0.055])
+
+    # -- plot p-value FA vs Oja
+    plt.subplot(2, 2, 2)
+
+    _, p = mannwhitneyu(meta_FA_acc, meta_Oja_acc, axis=0, alternative='less', method='asymptotic')
+
+    plt.plot(range(len(p)), p)
+    plt.plot(range(meta_FA_acc.shape[1]), 0.05 * np.ones(meta_FA_acc.shape[1]), color='lightgray', linestyle='dashed')
+    plt.xlabel('Episodes')
+    plt.ylabel('p-value')
+    plt.title(r'$\mathbf{b}$', x=-.22, fontsize=21)
+    plt.text(150, 0.042, r'$\mathcal{F}^{\ Oja}$', fontsize=21)
+    plt.xlim([-5, 601])
+    plt.ylim([-0.0005, 0.055])
+
+    # -- plot p-value FA vs bio
+    plt.subplot(2, 2, 3)
+    _, p = mannwhitneyu(meta_FA_acc, meta_bio_acc, axis=0, alternative='less', method='asymptotic')
+
+    plt.plot(range(len(p)), p)
+    plt.plot(range(meta_FA_acc.shape[1]), 0.05 * np.ones(meta_FA_acc.shape[1]), color='lightgray', linestyle='dashed')
+    plt.xlabel('Episodes')
+    plt.ylabel('p-value')
+    plt.title(r'$\mathbf{c}$', x=-.22, fontsize=21)
+    plt.text(150, 0.042, r'$\mathcal{F}^{\ bio}$', fontsize=21)
+    plt.xlim([-5, 601])
+    plt.ylim([-0.0005, 0.055])
+
+    # -- plot p-value FA vs pool
+    plt.subplot(2, 2, 4)
+
+    _, p = mannwhitneyu(meta_FA_acc, meta_pool_acc, axis=0, alternative='less', method='asymptotic')
+
+    plt.plot(range(len(p)), p)
+    plt.plot(range(meta_FA_acc.shape[1]), 0.05 * np.ones(meta_FA_acc.shape[1]), color='lightgray', linestyle='dashed')
+    plt.xlabel('Episodes')
+    plt.ylabel('p-value')
+    plt.title(r'$\mathbf{d}$', x=-.22, fontsize=21)
+    plt.text(150, 0.042, r'$\mathcal{F}^{\ pool}$', fontsize=21)
+    plt.xlim([-5, 601])
+    plt.ylim([-0.0005, 0.055])
+
+    sns.despine()
+    plt.tight_layout()
+    plt.savefig('./meta_MannWhitney.pdf', bbox_inches='tight')
+    plt.close()
+
 
 if __name__ == '__main__':
     main()
-
-
-""" --- -- --- """
-# # -- Mann-Whitney test
-# stat, p = mannwhitneyu(acc_fix, acc_bio, axis=0, alternative='less', method='asymptotic')
-#
-# print(acc_fix[:, 1000], acc_bio[:, 1000])
-# print(stat[1000])
-#
-# plt.subplots(figsize=(14.1, 4.37))
-# plt.subplot(1, 2, 1)
-#
-# plt.plot(range(len(stat)), stat, 'r')
-# plt.plot(range(len(stat)), 625 - stat, 'b')
-# plt.xlabel('No. training data')
-# plt.ylabel('U-statistic')
-#
-# plt.xlim([0, 200])
-#
-# plt.subplot(1, 2, 2)
-#
-# plt.plot(range(len(p)), p)
-# plt.xlabel('No. training data')
-# plt.ylabel('p-value')
-# plt.ylim([-0.0005, 0.1])
-#
-# sns.despine()
-# plt.tight_layout()
-# plt.savefig('./benchmark_Mann_Whitney.pdf', bbox_inches='tight')
-# plt.close()"""
-#
