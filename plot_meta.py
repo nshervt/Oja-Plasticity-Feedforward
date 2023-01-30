@@ -10,9 +10,10 @@ np.random.seed(5)
 
 
 class Plot:
-    def __init__(self, res_dir):
+    def __init__(self, res_dir, data_dir='./plot data'):
 
         self.res_dir = res_dir
+        self.data_dir = data_dir
 
     def load_data(self, test_dir):
 
@@ -55,7 +56,7 @@ class Plot:
 
         return np.quantile(stat, [0.01, 0.5, 0.99], axis=0)
 
-    def plot_param(self, test_dir, param_idx, label=None, color=None):
+    def plot_param(self, test_dir, param_idx, label=None, color=None, save=True):
 
         # -- load data
         _, _, _, par, _ = self.load_data(test_dir)
@@ -66,12 +67,17 @@ class Plot:
 
         # -- plot
         palette = sns.color_palette('muted')
+        labels = ''
         for idx in param_idx:
             i = idx + 2
             if label is None:
                 label_ = r'$\theta_{}$'.format(idx)
+                for lim in ['lower limit', 'mean', 'upper limit']:
+                    labels += 'theta_{} {}, '.format(idx, lim)
             else:
                 label_ = label
+                for lim in ['lower limit', 'mean', 'upper limit']:
+                    labels += '{} {}, '.format(label, lim)
 
             if color is None:
                 color_ = palette[idx]
@@ -81,7 +87,13 @@ class Plot:
             plt.fill_between(range(par.shape[1]), quants[0, :, i], quants[2, :, i], color=(*color_, 0.2), edgecolor=(*color_, 0.2), lw=0.1)
             plt.plot(range(par.shape[1]), quants[1, :, i], color=color_, label=label_)
 
-    def plot_performance(self, test_dir, type='acc', label=None, color=None, color_bar=None, edgecolor_bar=None):
+        # -- store data
+        if save:
+            np.savetxt(os.path.join(self.data_dir, 'data_fig_{}_param.csv'.format(test_dir)),
+                       quants[:, :600, list(np.array(param_idx)+2)].transpose(2, 0, 1).reshape(-1, 600).T,
+                       delimiter=',', header=labels, fmt='%s', comments='')
+
+    def plot_performance(self, test_dir, type='acc', label=None, color=None, color_bar=None, edgecolor_bar=None, save=True):
 
         # -- load data
         if type == 'acc':
@@ -95,8 +107,12 @@ class Plot:
         # -- plot
         plt.fill_between(range(len(prf.transpose())), quants[0, :], quants[2, :], color=color_bar, edgecolor=edgecolor_bar, lw=0.1)
         plt.plot(range(len(prf.transpose())), quants[1, :], color=color, label=label)
+        # -- store data
+        if save:
+            np.savetxt(os.path.join(self.data_dir, 'data_fig_{}_{}.csv'.format(test_dir, type)), quants.T, delimiter=','
+                       , header='lower limit, mean, upper limit', fmt='%s', comments='')
 
-    def plot_angle(self, test_dir, type='ang'):
+    def plot_angle(self, test_dir, type='ang', save=True):
 
         # -- load data
         if type == 'ang':
@@ -112,16 +128,24 @@ class Plot:
         # -- plot
         colors = sns.color_palette('muted')
 
+        labels = ''
         for i in range(strt, lst.shape[2]-1):
             # plt.fill_between(range(ang.shape[1]), quants[0, :, i], quants[2, :, i], color=colors[i-1], edgecolor=edgecolor_bar, lw=0.1)
             if type == 'ang':
-                label=r'$\alpha_{}$'.format(i)
+                label = r'$\alpha_{}$'.format(i)
+                labels += 'alpha_{}, '.format(i)
             elif type == 'err':
-                label='$W_{{{}, {}}}$'.format(i, i+1)
-            plt.plot(range(lst.shape[1]), quants[1, :, i], color=colors[i-strt], label=label)
+                label = '$W_{{{}, {}}}$'.format(i, i+1)
+                labels += 'W_{{{}_{}}}, '.format(i, i+1)
+            plt.plot(range(lst.shape[1]), quants[1, :, i], color=colors[i-strt], label=label)  # todo: plot mean
 
         if type == 'ang':
             plt.plot(range(lst.shape[1]), 90*np.ones(lst.shape[1]), color='lightgray', linestyle='dashed')
+
+        # -- store data
+        if save:
+            np.savetxt(os.path.join(self.data_dir, 'data_fig_{}_{}.csv'.format(test_dir, type)), quants[1, :, strt:-1],
+                       delimiter=',', header=labels, fmt='%s', comments='')
 
 
 def main():

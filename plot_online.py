@@ -8,9 +8,10 @@ np.random.seed(3)
 
 
 class Plot:
-    def __init__(self, res_dir):
+    def __init__(self, res_dir, data_dir='./plot data'):
 
         self.res_dir = res_dir
+        self.data_dir = data_dir
 
     def load_data(self, test_dir, verbose=False):
 
@@ -33,6 +34,10 @@ class Plot:
                     print('{:.2f}'.format(angle), end=' ')
                 print()
 
+                # -- store data
+                np.savetxt(os.path.join(self.data_dir, 'data_tab_{}_ang.csv'.format(folder)), ang[-1][burn_in:, :-1], delimiter=',',
+                           header='alpha_0, alpha_1, alpha_2', fmt='%s', comments='')
+
         return np.array(acc), np.array(ang)
 
     def get_quants(self, res, n_boot=500):
@@ -52,7 +57,7 @@ class Plot:
 
         return np.quantile(stat, [0.01, 0.5, 0.99], axis=0)
 
-    def plot_performance(self, test_dir, label=None, color=None, color_bar=None, edgecolor_bar=None):
+    def plot_performance(self, test_dir, label=None, color=None, color_bar=None, edgecolor_bar=None, save=True):
 
         # -- load data
         prf, _ = self.load_data(test_dir)
@@ -63,21 +68,32 @@ class Plot:
         # -- plot
         plt.fill_between(range(len(prf.transpose())), quants[0, :], quants[2, :], color=color_bar, edgecolor=edgecolor_bar, lw=0.1)
         plt.plot(range(len(prf.transpose())), quants[1, :], color=color, label=label)
+        # -- store data
+        if save:
+            np.savetxt(os.path.join(self.data_dir, 'data_fig_{}_acc.csv'.format(test_dir)), quants.T, delimiter=',', header='lower limit, mean, upper limit',
+                       fmt='%s', comments='')
 
-    def plot_angle(self, file, color=None, color_bar=None, edgecolor_bar=None):
+    def plot_angle(self, test_dir, color=None, color_bar=None, edgecolor_bar=None, save=True):
 
         # -- load data
-        _, ang = self.load_data(file)
+        _, ang = self.load_data(test_dir)
 
         # -- get quantiles
         quants = self.get_quants(ang)
 
         # -- plot
         colors = sns.color_palette('muted')
+        labels = ''
         for i in range(1, ang.shape[2]-1):
             # plt.fill_between(range(ang.shape[1]), quants[0, :, i], quants[2, :, i], color=colors[i-1], edgecolor=edgecolor_bar, lw=0.1)
             plt.plot(range(ang.shape[1]), quants[1, :, i], color=colors[i-1], label=r'$\alpha_{}$'.format(i))
+            labels += 'alpha_{}, '.format(i)
         plt.plot(range(ang.shape[1]), 90*np.ones(ang.shape[1]), color='lightgray', linestyle='dashed')
+
+        # -- store data
+        if save:
+            np.savetxt(os.path.join(self.data_dir, 'data_fig_{}_ang.csv'.format(test_dir)), quants[1, :, range(1, ang.shape[2]-1)].T, delimiter=',',
+                       header=labels, fmt='%s', comments='')
 
 
 def main():
