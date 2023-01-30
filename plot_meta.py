@@ -62,8 +62,8 @@ class Plot:
         _, _, _, par, _ = self.load_data(test_dir)
 
         # -- get quantiles
+        par[:, :, 11] = -par[:, :, 11]
         quants = self.get_quants(par)
-        quants[:, :, 11] = -quants[:, :, 11]
 
         # -- plot
         palette = sns.color_palette('muted')
