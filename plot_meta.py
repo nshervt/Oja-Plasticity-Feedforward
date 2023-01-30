@@ -39,7 +39,7 @@ class Plot:
 
         return np.array(acc), np.array(los), np.array(ang), np.array(par), np.array(err)
 
-    def get_quants(self, res, n_boot=20):
+    def get_quants(self, res, n_boot=500):
 
         # -- bootstrap sampling
         stat = None
