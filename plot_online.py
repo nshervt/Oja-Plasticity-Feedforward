@@ -30,7 +30,7 @@ class Plot:
             if verbose:
                 burn_in = 100
                 print('{}'.format(folder), end='\t \t')
-                for angle in ang[-1][burn_in:, :].mean(axis=0)[:-1]:
+                for angle in ang[-1][burn_in:, :-1].mean(axis=0):
                     print('{:.2f}'.format(angle), end=' ')
                 print()
 
@@ -55,7 +55,10 @@ class Plot:
         # -- compute quantiles
         stat = np.array(stat)
 
-        return np.quantile(stat, [0.01, 0.5, 0.99], axis=0)
+        quants = np.quantile(stat, [0.01, 0.5, 0.99], axis=0)
+        quants[1] = np.mean(res, axis=0)
+
+        return quants
 
     def plot_performance(self, test_dir, label=None, color=None, color_bar=None, edgecolor_bar=None, save=True):
 
@@ -68,6 +71,7 @@ class Plot:
         # -- plot
         plt.fill_between(range(len(prf.transpose())), quants[0, :], quants[2, :], color=color_bar, edgecolor=edgecolor_bar, lw=0.1)
         plt.plot(range(len(prf.transpose())), quants[1, :], color=color, label=label)
+
         # -- store data
         if save:
             np.savetxt(os.path.join(self.data_dir, 'data_fig_{}_acc.csv'.format(test_dir)), quants.T, delimiter=',', header='lower limit, mean, upper limit',
