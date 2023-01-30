@@ -189,7 +189,7 @@ def main():
     plt.close()
 
     """ Table 1 """
-    _, ang = my_plot.load_data('F_eHebb_angles', verbose=True)
+    _, ang = my_plot.load_data('meta_eHebb_angles', verbose=True)
 
 
 if __name__ == '__main__':
