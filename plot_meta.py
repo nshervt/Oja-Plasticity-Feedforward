@@ -130,7 +130,6 @@ class Plot:
 
         labels = ''
         for i in range(strt, lst.shape[2]-1):
-            # plt.fill_between(range(ang.shape[1]), quants[0, :, i], quants[2, :, i], color=colors[i-1], edgecolor=edgecolor_bar, lw=0.1)
             if type == 'ang':
                 label = r'$\alpha_{}$'.format(i)
                 labels += 'alpha_{}, '.format(i)

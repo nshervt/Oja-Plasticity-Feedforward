@@ -73,7 +73,7 @@ class Plot:
             np.savetxt(os.path.join(self.data_dir, 'data_fig_{}_acc.csv'.format(test_dir)), quants.T, delimiter=',', header='lower limit, mean, upper limit',
                        fmt='%s', comments='')
 
-    def plot_angle(self, test_dir, color=None, color_bar=None, edgecolor_bar=None, save=True):
+    def plot_angle(self, test_dir, save=True):
 
         # -- load data
         _, ang = self.load_data(test_dir)
@@ -85,8 +85,7 @@ class Plot:
         colors = sns.color_palette('muted')
         labels = ''
         for i in range(1, ang.shape[2]-1):
-            # plt.fill_between(range(ang.shape[1]), quants[0, :, i], quants[2, :, i], color=colors[i-1], edgecolor=edgecolor_bar, lw=0.1)
-            plt.plot(range(ang.shape[1]), quants[1, :, i], color=colors[i-1], label=r'$\alpha_{}$'.format(i))
+            plt.plot(range(ang.shape[1]), quants[1, :, i], color=colors[i-1], label=r'$\alpha_{}$'.format(i))  # todo: plot mean instead
             labels += 'alpha_{}, '.format(i)
         plt.plot(range(ang.shape[1]), 90*np.ones(ang.shape[1]), color='lightgray', linestyle='dashed')
 
@@ -122,7 +121,7 @@ def main():
 
     # -- plot alignment
     plt.subplot(1, 2, 2)
-    my_plot.plot_angle('online_FA', color_bar=(0, 0, 0, 0.2), edgecolor_bar=(0, 0, 0, 0.2))
+    my_plot.plot_angle('online_FA')
 
     plt.xlabel('Episodes')
     plt.ylabel('Angle')
