@@ -533,6 +533,7 @@ def main():
     plt.ylabel('Meta-parameter')
     plt.title(r'$\mathbf{a}$', x=-.22, fontsize=21)
     plt.xlim([-5, 601])
+    plt.ylim([-0.029354622750000007, 0.012803509749999997])
     # plt.ylim([0, 4])
     plt.legend(ncol=3)
 
@@ -544,6 +545,7 @@ def main():
     plt.ylabel('Meta-parameter')
     plt.title(r'$\mathbf{b}$', x=-.22, fontsize=21)
     plt.xlim([-5, 601])
+    plt.ylim([-0.029354622750000007, 0.012803509749999997])
     # plt.ylim([0, 4])
     plt.legend(ncol=3)
 
