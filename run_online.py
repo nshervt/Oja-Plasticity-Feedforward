@@ -294,6 +294,9 @@ class Train:
             log([loss], self.res_dir + '/loss.txt')
             log([acc], self.res_dir + '/acc_meta.txt')
 
+            if eps > 5100:
+                break
+
 
 fbk = 'sym'
 vec = []
