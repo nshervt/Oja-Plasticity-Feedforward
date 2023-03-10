@@ -161,11 +161,13 @@ class Train:
         np.random.seed(5)
         torch.manual_seed(5)
 
-        dataset_train = datasets.MNIST('../../../data', train=True, download=False, transform=transform)
+        dataset_train = datasets.MNIST('../../data', train=True, download=False, transform=transform)
+        # dataset_train = datasets.FashionMNIST('../../data', train=True, download=False, transform=transform)
         self.train_loader = DataLoader(dataset_train, batch_size=1, shuffle=True)
 
         n_test = 100
-        dataset_test = datasets.MNIST('../../../data', train=False, download=False, transform=transform)
+        dataset_test = datasets.MNIST('../../data', train=False, download=False, transform=transform)
+        # dataset_test = datasets.FashionMNIST('../../data', train=False, download=False, transform=transform)
         test_sampler = SubsetRandomSampler(np.random.choice(range(10000), n_test, False))
         self.test_loader = DataLoader(dataset_test, batch_size=n_test, sampler=test_sampler)
 
