@@ -304,6 +304,6 @@ vec = []
 test_name = 'F_BP/'
 res_dir = './tests/' + test_name
 if not os.path.exists(res_dir):
-    os.mkdir(res_dir)
+    os.makedirs(res_dir)
 my_train = Train(vec, fbk, res_dir, test_name)
 my_train.train()
