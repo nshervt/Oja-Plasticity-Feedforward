@@ -309,7 +309,7 @@ class Train:
 fbk = 'sym'
 vec = []
 test_name = 'F_BP/'
-res_dir = './tests/' + test_name
+res_dir = './results/' + test_name
 if not os.path.exists(res_dir):
     os.makedirs(res_dir)
 my_train = Train(vec, fbk, res_dir, test_name)
