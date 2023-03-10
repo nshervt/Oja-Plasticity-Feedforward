@@ -156,7 +156,6 @@ class Train:
     def __init__(self, vec, fbk, res_dir, test_name):
         dim = 28
         transform = transforms.Compose([transforms.Resize((dim, dim)), transforms.ToTensor()])
-        # transforms.Normalize((0.1307,), (0.3081,))
 
         np.random.seed(5)
         torch.manual_seed(5)
