@@ -48,17 +48,31 @@ class MyModel(nn.Module):
 
 
 def generic_rule(activation, e, params, feedback, vec, fbk):
+    """
+        FashionMNIST F_Oja test:    lr, t12, t16, t16b = 0.005  , -0.0007   , 0.    , 0.
+        FashionMNIST F0 test:       lr, t12, t16, t16b = 0.0018 , -0.00     , 0.    , 0.
+        FashionMNIST F_BP test:     lr, t12, t16, t16b = 0.0119 , -0.00     , 0.    , 0.
+        MNIST F_bio test:           lr, t12, t16, t16b = 0.011  , -0.005    , -0.05 , 0.
+        MNIST F_BP test:            lr, t12, t16, t16b = 0.0119 , -0.00     , 0.    , 0.
+        MNIST F_0 test:             lr, t12, t16, t16b = 0.0029 , -0.00     , 0.    , 0.
+        MNIST DFA F0 test:          lr, t12, t16, t16b = 0.0021 , -0.00     , 0.    , 0.
+    :param activation:
+    :param e:
+    :param params:
+    :param feedback:
+    :param vec:
+    :param fbk:
+    :return:
+    """
 
-    # lr, t12, t16, t16b = 0.0119, 0., 0., 0.
     #WM: lr, lrB, drB, t12, t16, t16b = 0.0073, -0.002, 0.003, 0., 0., 0.
     # lr, lrB, drB, t12, t16, t16b = 0.0119, -0.001, 0.003, 0., 0., 0.
-    # sym:
-    lr, t12, t16, t16b = 0.0119, 0., 0., 0.
     # DFA+16: lr, t12, t16, t16b = 0.0085, -0.0, -0.034, -.0340
-    # FA+12: lr, t12, t16, t16b = lr, t12, t16, t16b = 0.01, -0.0040, 0., 0.
-    # FA: lr, t12, t16, t16b = 0.0029, 0., 0., 0.
+    # FA+12: lr, t12, t16, t16b = 0.01, -0.0040, 0., 0.
+
+    lr, t12, t16, t16b = 0.011  , -0.005    , -0.05 , 0.
+
     # DFA+12: lr, t12, t16, t16b = 0.007, -0.0025, 0., 0.
-    # DFA: lr, t12, t16, t16b = 0.0021, 0., 0., 0.
     # DFA+16: lr, t12, t16, t16b = 0.0031, -0.0, -0.015, -0.001
 
     # -- weight update
