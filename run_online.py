@@ -194,6 +194,16 @@ class Train:
 
         self.model.apply(self.weights_init)
 
+        fk_xavier_normal = False
+        if fk_xavier_normal:
+            if self.fbk == 'fix':
+                print('Feedback Xavier init: normal')
+                nn.init.xavier_normal_(self.model.fk1.weight.data)
+                nn.init.xavier_normal_(self.model.fk2.weight.data)
+                nn.init.xavier_normal_(self.model.fk3.weight.data)
+                nn.init.xavier_normal_(self.model.fk4.weight.data)
+                nn.init.xavier_normal_(self.model.fk5.weight.data)
+
         if self.fbk == 'sym':
             self.model.fk1.weight.data = self.model.fc1.weight.data
             self.model.fk2.weight.data = self.model.fc2.weight.data
