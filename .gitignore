@@ -5,3 +5,6 @@
 results/*
 __pycache__/*
 tests/*
+Source Data/*
+plot/*
+plot data/*

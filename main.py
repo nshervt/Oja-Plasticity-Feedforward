@@ -1,15 +1,18 @@
 import os
 import torch
+import argparse
+import datetime
 import numpy as np
 
 from torch import nn
+from random import randrange
 from torch.nn import functional as F
 from torch.nn.utils import _stateless
 from torch.utils.data import DataLoader
 from torchvision import datasets, transforms
 from torch.utils.data.sampler import SubsetRandomSampler
 
-from utils import log, measure_angle, stats
+from utils import log, measure_angle, stats, Plot
 from optim import MyOptimizer, generic_rule
 
 
@@ -47,7 +50,7 @@ class MyModel(nn.Module):
 
 
 class Train:
-    def __init__(self, vec, fbk, res_dir, test_name, database='CIFAR10', dim=28):
+    def __init__(self, args, Theta, database='CIFAR10', dim=28):
 
         np.random.seed(5)
         torch.manual_seed(5)
@@ -75,16 +78,17 @@ class Train:
 
         # -- model settings
         self.model = MyModel(in_dim=in_dim, out_dim=10)
-        self.fbk = fbk
+        self.fbk = args.fbk
         self.fk_xavier_normal = False
 
         # -- optimizer settings
-        self.OptimAdpt = MyOptimizer(generic_rule, vec, self.fbk)
+        self.OptimAdpt = MyOptimizer(generic_rule, args.vec, self.fbk, Theta)
         self.loss_func = nn.CrossEntropyLoss()
 
         # -- logging settings
-        self.res_dir = res_dir
-        self.test_name = test_name
+        self.res_dir = args.res_dir
+        self.test_name = args.test_name
+        self.plot = Plot(self.res_dir)
 
     @staticmethod
     def weights_init(m):
@@ -92,29 +96,29 @@ class Train:
         classname = m.__class__.__name__
         if classname.find('Linear') != -1:
 
-            # -- weights
+            # -- xavier init (uniform)
             init_range = torch.sqrt(torch.tensor(6.0 / (m.in_features + m.out_features)))
             m.weight.data.uniform_(-init_range, init_range)
+
+            # -- naive init (normal)
+            # m.weight.data.normal_(0, 1)
+            # m.weight.data *= 1e-2
 
     def reinitialize(self):
 
         self.model.apply(self.weights_init)
 
-        if self.fk_xavier_normal:
-            if self.fbk == 'fix':
-                print('Feedback Xavier init: normal')
-                nn.init.xavier_normal_(self.model.fk1.weight.data)
-                nn.init.xavier_normal_(self.model.fk2.weight.data)
-                nn.init.xavier_normal_(self.model.fk3.weight.data)
-                nn.init.xavier_normal_(self.model.fk4.weight.data)
-                nn.init.xavier_normal_(self.model.fk5.weight.data)
+        # -- initialize feedback weights
+        n_layers = len([name for name, _ in self.model.named_children() if 'fc' in name])
+        if self.fk_xavier_normal and self.fbk == 'fix':
+            print('Feedback Xavier init: normal')
+            for i in range(1, n_layers + 1):
+                nn.init.xavier_normal_(getattr(self.model, f'fk{i}').weight.data)
 
+        # -- enforce symmetric feedback initialization when backprop is training
         if self.fbk == 'sym':
-            self.model.fk1.weight.data = self.model.fc1.weight.data
-            self.model.fk2.weight.data = self.model.fc2.weight.data
-            self.model.fk3.weight.data = self.model.fc3.weight.data
-            self.model.fk4.weight.data = self.model.fc4.weight.data
-            self.model.fk5.weight.data = self.model.fc5.weight.data
+            for i in range(1, n_layers + 1):
+                getattr(self.model, f'fk{i}').weight.data = getattr(self.model, f'fc{i}').weight.data
 
         params = {key: val.clone() for key, val in self.model.named_parameters() if '.' in key}
 
@@ -130,7 +134,8 @@ class Train:
         for eps, (x, label) in enumerate(self.train_loader):
 
             # -- predict
-            y, logits = _stateless.functional_call(self.model, params, x)
+            with torch.no_grad():
+                y, logits = _stateless.functional_call(self.model, params, x)
 
             # -- update network params
             self.OptimAdpt(params, logits, label, y, self.model.Beta)
@@ -141,21 +146,57 @@ class Train:
             print(f'Iteration {eps}: loss = {loss}, acc = {acc} ')
 
             log([loss], f'{self.res_dir}/loss.txt')
-            log([acc], f'{self.res_dir}/acc_meta.txt')
+            log([acc], f'{self.res_dir}/acc.txt')
 
             if eps > 5100:
                 break
 
+        self.plot()
+
+
+def parse_args():
+    desc = "Pytorch implementation of feedback alignment."
+    parser = argparse.ArgumentParser(description=desc)
+
+    args = parser.parse_args()
+
+    args.fbk = 'fix'
+    args.vec = []
+    args.test_name = 'MNIST'
+    test_sub_name = ''
+
+    args.res_dir = f'./results/{args.test_name}/{test_sub_name}/' \
+        f'{datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")}_{str(randrange(40))}'
+
+    return check_args(args)
+
+
+def check_args(args):
+
+    # -- create results directory
+    if not os.path.exists(args.res_dir):
+        os.makedirs(args.res_dir)
+
+    # -- store settings
+    with open(f'{args.res_dir}/args.txt', 'w') as fp:
+        for item in vars(args).items():
+            fp.write(f'{item[0]} : {item[1]}\n')
+
+    return args
+
 
 def main():
-    fbk = 'sym'
-    vec = []
-    test_name = 'F_BP/'
-    res_dir = f'./results/{test_name}'
-    if not os.path.exists(res_dir):
-        os.makedirs(res_dir)
 
-    my_train = Train(vec, fbk, res_dir, test_name, database='MNIST')
+    # -- load arguments
+    args = parse_args()
+
+    # -- set plasticity params
+    Theta =[0.08 , -0.00   , 0.]  # F_FA
+    # Theta =[0.01, 0, -0.0040]  # F_Oja
+    # Theta =[0.011  , -0.05   , -0.005]  # F_bio
+
+    # -- train
+    my_train = Train(args, Theta, database='MNIST', dim=28)
     my_train.train()
 
 
