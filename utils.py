@@ -70,13 +70,160 @@ def stats(test_loader, model, loss_func, res_dir, params, Beta):
 
             log(ort, f'{res_dir}/ort.txt')
 
+            # -- ratio e_FA/e_BP
+            e_ratio = []
+            for e_FA, e_BP in zip(e, e_sym):
+                e_ratio.append(e_FA.norm(dim=1).mean().item() / e_BP.norm(dim=1).mean().item())
+
+            log(e_ratio, f'{res_dir}/e_ratio.txt')
+
+            # -- compute ||B||/||W|| for all layers
+            """
+            Navid: The ratio between the norm of the feedback connections and the norm 
+            of the feedforward connections is computed for all layers and logged to a 
+            file. I found that when using the feedback alignment (F_FA), this ratio is 
+            very close to 1 for all layers, which means that there are no signs of 
+            vanishing gradients.
+
+            Keeping it for further studies.
+            """
+            norm_ratio = []
+            W = (v for k, v in params.items() if 'fc' in k)  # fixme: change to fd later
+            B = (v for k, v in params.items() if 'fk' in k)
+            for w, b in zip(W, B):
+                norm_ratio.append(torch.linalg.norm(b).item() / torch.linalg.norm(w).item())
+            log(norm_ratio, f'{res_dir}/norm_ratio.txt')
+
+            # -- compute variance of forward activations var(y) and backward gradients var(ey^T)
+            """
+            Navid: No conclusion on meta-optoimization tests. Further studies on adaptation
+            tests are required.  
+            """
+            # todo: compute adaptation statistics
+            var_grad, var_act = [], []
+            for i, y_ in enumerate(y):
+                var_grad.append(torch.var(torch.matmul(e[i + 1].T, y_)))
+                var_act.append(torch.var(y_))
+            var_act.append(torch.var(F.softmax(logits, dim=1)))
+
+            log(var_grad, f'{res_dir}/var_grad.txt')
+            log(var_act, f'{res_dir}/var_act.txt')
+
+            # -- compute ratio e
+
     return loss, acc
 
-# class Plot:
-#     def __init__(self, res_dir, adpt_idx=[0, 10, 400, 1000, 1100, 1200, 2900, 4900]):
-#         self.adpt_idx = adpt_idx
-#         self.res_dir = res_dir
-#
+
+class Plot:
+    def __init__(self, res_dir):
+        self.res_dir = res_dir
+        self.colors = ['lightcoral', 'lightsalmon', 'lightyellow', 'lightgreen', 'lightblue', 'lightcyan']
+        self.edgecolors = ['red', 'orange', 'yellow', 'green', 'blue', 'cyan']
+
+    def loss(self):
+        """
+            Plot the loss
+        """
+        # -- load data
+        loss = np.loadtxt(f'{self.res_dir}/loss.txt')
+
+        # -- plot
+        plt.plot(range(len(loss)), loss)
+        plt.title('Loss')
+        plt.savefig(f'{self.res_dir}/loss', bbox_inches='tight')
+        plt.close()
+
+    def accuracy(self):
+        """
+            Plot the accuracy
+        """
+        # -- load data
+        acc = np.loadtxt(f'{self.res_dir}/acc.txt')
+
+        # -- plot
+        plt.plot(range(len(acc)), acc)
+        plt.ylim([0, 1])
+        plt.title('Accuracy')
+        plt.savefig(f'{self.res_dir}/acc', bbox_inches='tight')
+        plt.close()
+
+    def grad_variance(self):
+        """
+            Plot the variance of the gradient
+        """
+        # -- load data
+        z = np.loadtxt(f'{self.res_dir}/var_grad.txt')
+
+        # -- plot
+        for i in range(5):
+            plt.plot(range(len(z)), z[:, i], color=self.edgecolors[i], label=r'$W_{}$'.format(i))
+
+        # -- store
+        plt.legend()
+        plt.title('Gradient Variance')
+        plt.savefig(f'{self.res_dir}/gradient_var', bbox_inches='tight')
+        plt.close()
+
+    def activation_variance(self):
+        """
+            Plot the variance of the activation
+        """
+        # -- load data
+        z = np.loadtxt(f'{self.res_dir}/var_act.txt')
+
+        # -- plot
+        for i in range(6):
+            plt.plot(range(len(z)), z[:, i], color=self.edgecolors[i], label=r'$y_{}$'.format(i))
+
+        # -- store
+        plt.legend()
+        plt.title('Activation Variance')
+        plt.savefig(f'{self.res_dir}/activation_var', bbox_inches='tight')
+        plt.close()
+
+    def weight_norm_ratio(self):
+        """
+            Plot weight norm ratio
+        """
+        # -- load data
+        z = np.loadtxt(f'{self.res_dir}/norm_ratio.txt')
+
+        # -- plot
+        for i in range(5):
+            plt.plot(range(len(z)), z[:, i], color=self.edgecolors[i], label=r'$W_{}$'.format(i))
+
+        # -- store
+        plt.legend()
+        plt.title('Ratio ||B||/||W||')
+        plt.savefig(f'{self.res_dir}/weigh_ratio', bbox_inches='tight')
+        plt.close()
+
+    def error_norm_ratio(self):
+        """
+            Plot error norm ratio
+        """
+        # -- load data
+        z = np.loadtxt(f'{self.res_dir}/e_ratio.txt')
+
+        # -- plot
+        for i in range(1, 6):
+            plt.plot(range(len(z)), z[:, i], color=self.edgecolors[i-1], label=r'$\ell={}$'.format(i))
+
+        # -- store
+        plt.legend()
+        plt.title(r'Ratio $\|e_{FA}\|/\|e_{BP}\|$')
+        plt.savefig(f'{self.res_dir}/e_ratio', bbox_inches='tight')
+        plt.close()
+
+    def __call__(self, *args, **kwargs):
+        self.grad_variance()
+        self.activation_variance()
+        self.weight_norm_ratio()
+        self.error_norm_ratio()
+        self.loss()
+        self.accuracy()
+
+
 #     def meta_accuracy(self):
 #         """
 #             meta accuracy
