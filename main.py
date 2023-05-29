@@ -121,6 +121,10 @@ class Train:
             for i in range(1, n_layers + 1):
                 getattr(self.model, f'fk{i}').weight.data = getattr(self.model, f'fc{i}').weight.data
 
+        # -- no grad for feedback connections
+        for key, val in self.model.named_parameters():
+            val.requires_grad = 'fk' not in key
+
         params = {key: val.clone() for key, val in self.model.named_parameters() if '.' in key}
 
         return params
