@@ -136,8 +136,8 @@ class Train:
         # -- initialize
         params = self.reinitialize()
 
-        # -- initialize del_w with zeros
-        del_w = [torch.zeros_like(val) for key, val in params.items() if 'fc' in key]
+        # -- initialize dw with zeros
+        dw = [torch.zeros_like(val) for key, val in params.items() if 'fc' in key]
 
         # generate a clone of params
         W0 = [val.clone() for key, val in params.items() if 'fc' in key]
@@ -155,8 +155,8 @@ class Train:
 
                 # -- stats
                 # todo: see if I should pass a clone of params before the update instead of params
-                loss, acc, del_w = stats(self.test_loader, self.model, self.loss_func, self.res_dir, params, self.model.Beta,
-                                  bc_idx, self.Theta, self.vec, del_w, W0)
+                loss, acc, dw = stats(self.test_loader, self.model, self.loss_func, self.res_dir, params,
+                                      self.model.Beta, bc_idx, self.Theta, self.vec, dw, W0)
 
                 print(f'Iteration {bc_idx}: loss = {loss}, acc = {acc} ')
 
