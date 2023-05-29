@@ -1,19 +1,21 @@
 import os
 import torch
 import argparse
+import warnings
 import datetime
 import numpy as np
 
 from torch import nn
 from random import randrange
-from torch.nn import functional as F
 from torch.nn.utils import _stateless
 from torch.utils.data import DataLoader
 from torchvision import datasets, transforms
 from torch.utils.data.sampler import SubsetRandomSampler
 
-from utils import log, measure_angle, stats, Plot
 from optim import MyOptimizer, generic_rule
+from utils import log, measure_angle, stats, Plot
+
+warnings.simplefilter(action='ignore', category=UserWarning)
 
 
 class MyModel(nn.Module):
