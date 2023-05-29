@@ -74,7 +74,7 @@ class Train:
             raise ValueError('Unknown database')
 
         n_test = 100
-        self.train_loader = DataLoader(dataset_train, batch_size=1, shuffle=True)
+        self.train_loader = DataLoader(dataset_train, batch_size=args.batch_size, shuffle=True)
         test_sampler = SubsetRandomSampler(np.random.choice(range(10000), n_test, False))
         self.test_loader = DataLoader(dataset_test, batch_size=n_test, sampler=test_sampler)
 
@@ -82,6 +82,9 @@ class Train:
         self.model = MyModel(in_dim=in_dim, out_dim=10)
         self.fbk = args.fbk
         self.fk_xavier_normal = False
+
+        # -- training settings
+        self.epochs = args.epochs
 
         # -- optimizer settings
         self.OptimAdpt = MyOptimizer(generic_rule, args.vec, self.fbk, Theta)
@@ -133,25 +136,35 @@ class Train:
         # -- initialize
         params = self.reinitialize()
 
-        for eps, (x, label) in enumerate(self.train_loader):
+        # -- initialize del_w with zeros
+        del_w = [torch.zeros_like(val) for key, val in params.items() if 'fc' in key]
 
-            # -- predict
-            with torch.no_grad():
-                y, logits = _stateless.functional_call(self.model, params, x)
+        # generate a clone of params
+        W0 = [val.clone() for key, val in params.items() if 'fc' in key]
 
-            # -- update network params
-            self.OptimAdpt(params, logits, label, y, self.model.Beta)
+        for ep_idx in range(0, self.epochs):
 
-            # -- stats
-            loss, acc = stats(self.test_loader, self.model, self.loss_func, self.res_dir, params, self.model.Beta)
+            for bc_idx, (x, label) in enumerate(self.train_loader):
 
-            print(f'Iteration {eps}: loss = {loss}, acc = {acc} ')
+                # -- predict
+                with torch.no_grad():
+                    y, logits = _stateless.functional_call(self.model, params, x)
 
-            log([loss], f'{self.res_dir}/loss.txt')
-            log([acc], f'{self.res_dir}/acc.txt')
+                # -- update network params
+                self.OptimAdpt(params, logits, label, y, self.model.Beta)
 
-            if eps > 5100:
-                break
+                # -- stats
+                # todo: see if I should pass a clone of params before the update instead of params
+                loss, acc, del_w = stats(self.test_loader, self.model, self.loss_func, self.res_dir, params, self.model.Beta,
+                                  bc_idx, self.Theta, self.vec, del_w, W0)
+
+                print(f'Iteration {bc_idx}: loss = {loss}, acc = {acc} ')
+
+                log([loss], f'{self.res_dir}/loss.txt')
+                log([acc], f'{self.res_dir}/acc.txt')
+
+                if bc_idx > 5100:
+                    break
 
         self.plot()
 
@@ -166,6 +179,8 @@ def parse_args():
     args.vec = []
     args.test_name = 'MNIST'
     test_sub_name = ''
+    args.epochs = 1
+    args.batch_size = 1
 
     args.res_dir = f'./results/{args.test_name}/{test_sub_name}/' \
         f'{datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")}_{str(randrange(40))}'
