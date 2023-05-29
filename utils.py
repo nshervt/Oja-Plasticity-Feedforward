@@ -4,365 +4,13 @@ import torch
 
 import numpy as np
 import matplotlib.pyplot as plt
-
+import sys
+from torchviz import make_dot
 from torch.nn import functional as F
 from torch.nn.utils import _stateless
-
-
-def stats(test_loader, model, loss_func, res_dir, params, Beta):
-    for x, label in test_loader:
-
-        with torch.no_grad():
-
-            # -- predict
-            y, logits = _stateless.functional_call(model, params, x.squeeze(1))
-
-            # -- accuracy
-            pred = F.softmax(logits, dim=1).argmax(dim=1)
-            acc = torch.eq(pred, label).sum().item() / len(label)
-
-            # -- loss
-            loss = loss_func(logits, label.ravel())
-
-            # -- activation stats
-            y_norm, y_mean, y_std = [], [], []
-            for y_ in [*y, F.softmax(logits, dim=1)]:
-                y_norm.append(y_.norm(dim=1).mean().item())
-                y_mean.append(y_.mean().item())
-                y_std.append(y_.std(dim=1).mean().item())
-
-            log(y_norm, f'{res_dir}/y_norm_meta.txt')
-            log(y_mean, f'{res_dir}/y_mean_meta.txt')
-            log(y_std, f'{res_dir}/y_std_meta.txt')
-
-            # -- modulator vector stats
-            feedback = {k: v for k, v in params.items() if 'fk' in k}
-            e = [F.softmax(logits) - F.one_hot(label, num_classes=logits.shape[1])]
-            for y_, i in zip(reversed(y), reversed(list(feedback))):
-                e.insert(0, torch.matmul(e[0], feedback[i]) * (1 - torch.exp(-Beta * y_)))
-
-            e_norm, e_mean, e_std = [], [], []
-            for e_ in e:
-                e_norm.append(e_.norm(dim=1).mean().item())
-                e_mean.append(e_.mean().item())
-                e_std.append(e_.std(dim=1).mean().item())
-
-            e_sym = [e[-1]]
-            W = dict({k: v for k, v in params.items() if 'fc' in k})
-            for y_, i in zip(reversed(y), reversed(list(W))):
-                e_sym.insert(0, torch.matmul(e_sym[0], W[i]) * (1 - torch.exp(-Beta * y_)))
-
-            # -- angle b/w modulator vectors e_FA and e_BP
-            e_angl = []
-            for e_fix_, e_sym_ in zip(e, e_sym):
-                e_angl.append(measure_angle(e_fix_.mean(dim=0), e_sym_.mean(dim=0)))
-
-            log(e_norm, f'{res_dir}/e_norm_meta.txt')
-            log(e_mean, f'{res_dir}/e_mean_meta.txt')
-            log(e_std, f'{res_dir}/e_std_meta.txt')
-            log(e_angl, f'{res_dir}/e_ang_meta.txt')
-
-            # -- orthonormality
-            W = dict({k: v for k, v in params.items() if 'fc' in k})
-            ort = []
-            for i, w in enumerate(W.values()):
-                ort.append((y[i] - torch.matmul(torch.matmul(y[i], w.T), w)).norm(dim=1).mean() ** 2)
-
-            log(ort, f'{res_dir}/ort.txt')
-
-            # -- ratio e_FA/e_BP
-            e_ratio = []
-            for e_FA, e_BP in zip(e, e_sym):
-                e_ratio.append(e_FA.norm(dim=1).mean().item() / e_BP.norm(dim=1).mean().item())
-
-            log(e_ratio, f'{res_dir}/e_ratio.txt')
-
-            # -- compute ||B||/||W|| for all layers
-            """
-            Navid: The ratio between the norm of the feedback connections and the norm 
-            of the feedforward connections is computed for all layers and logged to a 
-            file. I found that when using the feedback alignment (F_FA), this ratio is 
-            very close to 1 for all layers, which means that there are no signs of 
-            vanishing gradients.
-
-            Keeping it for further studies.
-            """
-            norm_ratio = []
-            W = (v for k, v in params.items() if 'fc' in k)  # fixme: change to fd later
-            B = (v for k, v in params.items() if 'fk' in k)
-            for w, b in zip(W, B):
-                norm_ratio.append(torch.linalg.norm(b).item() / torch.linalg.norm(w).item())
-            log(norm_ratio, f'{res_dir}/norm_ratio.txt')
-
-            # -- compute variance of forward activations var(y) and backward gradients var(ey^T)
-            """
-            Navid: No conclusion on meta-optoimization tests. Further studies on adaptation
-            tests are required.  
-            """
-            # todo: compute adaptation statistics
-            var_grad, var_act = [], []
-            for i, y_ in enumerate(y):
-                var_grad.append(torch.var(torch.matmul(e[i + 1].T, y_)))
-                var_act.append(torch.var(y_))
-            var_act.append(torch.var(F.softmax(logits, dim=1)))
-
-            log(var_grad, f'{res_dir}/var_grad.txt')
-            log(var_act, f'{res_dir}/var_act.txt')
-
-            # -- compute ratio e
-
-    return loss, acc
-
-
-class Plot:
-    def __init__(self, res_dir):
-        self.res_dir = res_dir
-        self.colors = ['lightcoral', 'lightsalmon', 'lightyellow', 'lightgreen', 'lightblue', 'lightcyan']
-        self.edgecolors = ['red', 'orange', 'yellow', 'green', 'blue', 'cyan']
-
-    def loss(self):
-        """
-            Plot the loss
-        """
-        # -- load data
-        loss = np.loadtxt(f'{self.res_dir}/loss.txt')
-
-        # -- plot
-        plt.plot(range(len(loss)), loss)
-        plt.title('Loss')
-        plt.savefig(f'{self.res_dir}/loss', bbox_inches='tight')
-        plt.close()
-
-    def accuracy(self):
-        """
-            Plot the accuracy
-        """
-        # -- load data
-        acc = np.loadtxt(f'{self.res_dir}/acc.txt')
-
-        # -- plot
-        plt.plot(range(len(acc)), acc)
-        plt.ylim([0, 1])
-        plt.title('Accuracy')
-        plt.savefig(f'{self.res_dir}/acc', bbox_inches='tight')
-        plt.close()
-
-    def grad_variance(self):
-        """
-            Plot the variance of the gradient
-        """
-        # -- load data
-        z = np.loadtxt(f'{self.res_dir}/var_grad.txt')
-
-        # -- plot
-        for i in range(5):
-            plt.plot(range(len(z)), z[:, i], color=self.edgecolors[i], label=r'$W_{}$'.format(i))
-
-        # -- store
-        plt.legend()
-        plt.title('Gradient Variance')
-        plt.savefig(f'{self.res_dir}/gradient_var', bbox_inches='tight')
-        plt.close()
-
-    def activation_variance(self):
-        """
-            Plot the variance of the activation
-        """
-        # -- load data
-        z = np.loadtxt(f'{self.res_dir}/var_act.txt')
-
-        # -- plot
-        for i in range(6):
-            plt.plot(range(len(z)), z[:, i], color=self.edgecolors[i], label=r'$y_{}$'.format(i))
-
-        # -- store
-        plt.legend()
-        plt.title('Activation Variance')
-        plt.savefig(f'{self.res_dir}/activation_var', bbox_inches='tight')
-        plt.close()
-
-    def weight_norm_ratio(self):
-        """
-            Plot weight norm ratio
-        """
-        # -- load data
-        z = np.loadtxt(f'{self.res_dir}/norm_ratio.txt')
-
-        # -- plot
-        for i in range(5):
-            plt.plot(range(len(z)), z[:, i], color=self.edgecolors[i], label=r'$W_{}$'.format(i))
-
-        # -- store
-        plt.legend()
-        plt.title('Ratio ||B||/||W||')
-        plt.savefig(f'{self.res_dir}/weigh_ratio', bbox_inches='tight')
-        plt.close()
-
-    def error_norm_ratio(self):
-        """
-            Plot error norm ratio
-        """
-        # -- load data
-        z = np.loadtxt(f'{self.res_dir}/e_ratio.txt')
-
-        # -- plot
-        for i in range(1, 6):
-            plt.plot(range(len(z)), z[:, i], color=self.edgecolors[i-1], label=r'$\ell={}$'.format(i))
-
-        # -- store
-        plt.legend()
-        plt.title(r'Ratio $\|e_{FA}\|/\|e_{BP}\|$')
-        plt.savefig(f'{self.res_dir}/e_ratio', bbox_inches='tight')
-        plt.close()
-
-    def __call__(self, *args, **kwargs):
-        self.grad_variance()
-        self.activation_variance()
-        self.weight_norm_ratio()
-        self.error_norm_ratio()
-        self.loss()
-        self.accuracy()
-
-
-#     def meta_accuracy(self):
-#         """
-#             meta accuracy
-#         """
-#
-#         y = np.nan_to_num(np.loadtxt(self.res_dir + '/acc_meta.txt'))
-#         plt.plot(np.array(range(len(y))), y)
-#         plt.title('Meta Accuracy')
-#         plt.ylim([0, 1])
-#         # plt.xlim([0, self.N])
-#         plt.savefig(self.res_dir + '/meta_accuracy', bbox_inches='tight')
-#         plt.close()
-#
-#     def meta_parameters(self):
-#         """
-#             meta parameters
-#         """
-#         # fixme: read 'vec' and use for plotting and legend
-#         # -- read meta params
-#         with open(self.res_dir + '/params.txt', 'r') as f:
-#             strings = re.findall(r'(-?\d+\.\d+|nan)', f.read())
-#
-#         y = np.nan_to_num(np.asarray([float(i) for i in strings])).reshape(-1, 21)
-#         meta_param_lr_dr = y[:, 2:4]
-#         meta_param_terms = y[:, 4:]
-#
-#         # -- plot meta params
-#         my_legend = ['BP']
-#         cmap = plt.get_cmap("tab10")
-#
-#         # -- backprop term
-#         plt.plot(range(len(y)), meta_param_lr_dr[:, 0], color=cmap(0))
-#
-#         # -- arbitrary and bio-inspired terms
-#         for i in range(meta_param_terms.shape[1]):  # fixme: temp
-#             plt.plot(range(len(y)), meta_param_terms[:, i], color=cmap(i))
-#
-#         # for idx, term in enumerate(re.findall(r'(\d+)', test_name)): # fixme: use 'vec' instead of 'test_name'
-#         #     my_legend.append('Term {}'.format(int(term))) fixme
-#         #
-#         #     -- adjust meta param indices for arbitrary terms
-#         #     if 'arb' in test_name: # fixme: use 'vec' instead of 'test_name'
-#         #         plt.plot(range(len(y)), meta_param_terms[:, int(term)-1], color=cmap(idx+1))
-#         #
-#         #     # -- adjust meta param indices for bio-inspired terms
-#         #     elif 'bio' in test_name:
-#         #         plt.plot(range(len(y)), meta_param_terms[:, int(term)-8], color=cmap(idx+1))
-#         #
-#         #         # -- adjust meta param index for homeostatic term
-#         #         if '12' in term:
-#         #             plt.plot(range(len(y)), meta_param_terms[:, 5], color=cmap(idx+2))
-#         #             my_legend.append('Term {}.b'.format(int(term)))
-#
-#         # plt.legend(my_legend)  fixme
-#         plt.title('Meta parameters')
-#         # plt.ylim([0, 1])
-#         plt.savefig(self.res_dir + '/meta_params', bbox_inches='tight')
-#         plt.close()
-#
-#     def adapt_accuracy(self, filename='/acc.txt', savename='/adapt_accuracy', idx_plot=None):
-#         """
-#             adaptation accuracy
-#         """
-#
-#         y = np.nan_to_num(np.loadtxt(self.res_dir + filename, ndmin=2))
-#
-#         if idx_plot is not None:
-#             self.adpt_idx = idx_plot
-#
-#         for idx in self.adpt_idx:
-#             try:
-#                 plt.plot(np.array(range(y.shape[1])), y[idx])
-#             except IndexError:
-#                 pass
-#
-#         plt.ylim([0, 1])
-#         plt.legend(self.adpt_idx)
-#
-#         plt.title('Adaptation loss')
-#         plt.savefig(self.res_dir + savename, bbox_inches='tight')
-#         plt.close()
-#
-#     def adapt_loss(self, filename='/loss.txt', savename='/adapt_loss', idx_plot=None):
-#         """
-#             adaptation loss
-#         """
-#         y = np.nan_to_num(np.loadtxt(self.res_dir + filename, ndmin=2))
-#
-#         if idx_plot is not None:
-#             self.adpt_idx = idx_plot
-#
-#         for idx in self.adpt_idx:
-#             try:
-#                 plt.plot(np.array(range(y.shape[1])), y[idx])
-#             except IndexError:
-#                 pass
-#
-#         plt.ylim([0, 5])
-#         plt.legend(self.adpt_idx)
-#
-#         plt.title('Adaptation loss')
-#         plt.savefig(self.res_dir + savename, bbox_inches='tight')
-#         plt.close()
-#
-#     def meta_angles(self):
-#         """
-#             meta angles
-#         """
-#
-#         y = np.nan_to_num(np.loadtxt(self.res_dir + '/ang_meta.txt'))
-#
-#         for idx in range(y.shape[1] - 1):
-#             plt.plot(range(len(y)), y[:, idx])
-#             plt.legend(['1', '2', '3', '4', '5', '6'])
-#
-#         plt.title('Meta Angles')
-#         plt.savefig(self.res_dir + '/meta_angle', bbox_inches='tight')
-#         plt.close()
-#
-#     def meta_loss(self):
-#         """
-#             meta loss
-#         """
-#
-#         y = np.nan_to_num(np.loadtxt(self.res_dir + '/loss_meta.txt'))
-#         plt.plot(np.array(range(len(y))), y)
-#         plt.title('Meta Loss')
-#         plt.ylim([0, 5])
-#         plt.savefig(self.res_dir + '/meta_loss', bbox_inches='tight')
-#         plt.close()
-#
-#     def __call__(self, *args, **kwargs):
-#
-#         self.meta_accuracy()
-#         self.meta_parameters()
-#         self.adapt_accuracy()
-#         self.adapt_loss()
-#         self.meta_angles()
-#         self.meta_loss()
+from sklearn.metrics.pairwise import cosine_similarity
+from scipy.stats import kurtosis, skew
+from contextlib import contextmanager
 
 
 def log(data, filename):
@@ -388,182 +36,534 @@ def measure_angle(v1, v2):
     return np.nan_to_num((torch.acos(torch.einsum('i, i -> ', n1, n2)) * 180 / torch.pi).cpu().numpy())
 
 
-# def accuracy(logits, label):
-#     pred = F.softmax(logits, dim=1).argmax(dim=1)
-#
-#     return torch.eq(pred, label).sum().item() / len(label)
+def graph_visualizer(logits, params, res_dir, name):
+    """
+        Visualize computation graph.
+
+    This function visualize the computation graph leading to the provided model
+    output (logits) in terms of the provided model parameters.
+
+    :param logits: (torch.Tensor) The logits produced by the model.
+    :param params: (dict) The dictionary containing the model parameters.
+    :param res_dir: (str) The path to the directory to save the computation graph.
+    :param name: (str) The name of the computation graph.
+
+    :return: None
+    """
+    # -- render computation graph
+    make_dot(logits, params=params).render(f'{res_dir}/comp_grph_{name}', format='pdf')
+
+    # -- exit the program
+    sys.exit()
 
 
-# def meta_stats(logits, params, label, y, Beta, res_dir, threshold, weight_svd=False, weight_dist=False):
-#     with torch.no_grad():
-#         # -- activation stats
-#         y_norm, y_mean, y_std = [], [], []
-#         activations = [*y, F.softmax(logits, dim=1)]
-#         for y_ in activations:
-#             y_norm.append(y_.norm(dim=1).mean().item())
-#             y_mean.append(y_.mean().item())
-#             y_std.append(y_.std(dim=1).mean().item())
-#
-#         log(y_norm, res_dir + '/y_norm_meta.txt')
-#         log(y_mean, res_dir + '/y_mean_meta.txt')
-#         log(y_std, res_dir + '/y_std_meta.txt')
-#
-#         # -- activation distribution
-#         if True:
-#             n_bins = 100
-#             for idx, y_ in enumerate(activations):
-#                 y_ = y_.ravel().detach().cpu().numpy()
-#                 prob, bins, _ = plt.hist(y_, n_bins, range=(-1, 1), density=False, histtype='step', color='red',
-#                                          weights=np.ones_like(y_) / float(len(y_)))
-#                 plt.close()
-#
-#                 log(prob, res_dir + '/y{}_prob_meta.txt'.format(idx))
-#                 log(bins, res_dir + '/y{}_bins_meta.txt'.format(idx))
-#
-#         # -- modulator vector stats
-#         B = dict({k: v for k, v in params.items() if 'fk' in k})
-#         e = [F.softmax(logits) - F.one_hot(label, num_classes=47)]
-#         for y_, i in zip(reversed(y), reversed(list(B))):
-#             e.insert(0, torch.matmul(e[0], B[i]) * (1 - torch.exp(-Beta * y_)))
-#
-#         e_norm, e_mean, e_std = [], [], []
-#         for e_ in e:
-#             e_norm.append(e_.norm(dim=1).mean().item())
-#             e_mean.append(e_.mean().item())
-#             e_std.append(e_.std(dim=1).mean().item())
-#
-#         # -- orthonormality errors
-#         W = [v for k, v in params.items() if 'fc' in k]
-#         E1, E2 = [], []
-#         activation = [*y, F.softmax(logits, dim=1)]
-#         for i in range(len(activation) - 1):
-#             E1.append((torch.norm(
-#                 torch.matmul(activation[i], W[i].T) - torch.matmul(torch.matmul(activation[i + 1], W[i]),
-#                                                                    W[i].T)) ** 2).item())
-#             E2.append((torch.norm(activation[i] - torch.matmul(activation[i + 1], W[i])) ** 2).item())
-#
-#         log(E1, res_dir + '/E1_meta.txt')
-#         log(E2, res_dir + '/E2_meta.txt')
-#
-#         e_sym = [e[-1]]
-#         W = dict({k: v for k, v in params.items() if 'fc' in k})
-#         for y_, i in zip(reversed(y), reversed(list(W))):
-#             e_sym.insert(0, torch.matmul(e_sym[0], W[i]) * (1 - torch.exp(-Beta * y_)))
-#
-#         # -- angle b/w modulator vectors e_FA and e_BP
-#         e_angl = []
-#         for e_fix_, e_sym_ in zip(e, e_sym):
-#             e_angl.append(measure_angle(e_fix_.mean(dim=0), e_sym_.mean(dim=0)))
-#
-#         log(e_norm, res_dir + '/e_norm_meta.txt')
-#         log(e_mean, res_dir + '/e_mean_meta.txt')
-#         log(e_std, res_dir + '/e_std_meta.txt')
-#         log(e_angl, res_dir + '/e_ang_meta.txt')
-#
-#         # -- error distribution
-#         if True:
-#             n_bins = 100
-#             for idx, e_ in enumerate(e):
-#                 e_ = e_.ravel().detach().cpu().numpy()
-#                 prob, bins, _ = plt.hist(e_, n_bins, range=(-1, 1), density=False, histtype='step', color='red',
-#                                          weights=np.ones_like(e_) / float(len(e_)))
-#                 plt.close()
-#
-#                 log(prob, res_dir + '/e{}_prob_meta.txt'.format(idx))
-#                 log(bins, res_dir + '/e{}_bins_meta.txt'.format(idx))
-#
-#         # -- weight stats
-#         w_norm, w_mean, w_std = [], [], []
-#         for w in W.values():
-#             w_norm.append(w.norm(dim=1).mean().item())
-#             w_mean.append(w.mean().item())
-#             w_std.append(w.std().item())
-#
-#         log(w_norm, res_dir + '/w_norm_meta.txt')
-#         log(w_mean, res_dir + '/w_mean_meta.txt')
-#         log(w_std, res_dir + '/w_std_meta.txt')
-#
-#         # -- weight distribution
-#         weight_dist = True
-#         if weight_dist:
-#             n_bins = 100
-#             for k, w in W.items():
-#                 w = w.ravel().detach().cpu().numpy()
-#                 prob, bins, _ = plt.hist(w, n_bins, range=(-1, 1), density=False, histtype='step', color='red',
-#                                          weights=np.ones_like(w) / float(len(w)))
-#                 plt.close()
-#
-#                 log(prob, res_dir + '/w{}_prob_meta.txt'.format(k[2]))
-#                 log(bins, res_dir + '/w{}_bins_meta.txt'.format(k[2]))
-#
-#         # -- accuracy
-#         acc = accuracy(logits, label)
-#
-#         log([acc], res_dir + '/acc_meta.txt')
-#
-#         """
-#         if False:
-#             error = {'0': [], '1': [], '2': [], '3': [], '4': []}
-#
-#         if False:  # todo: take func to utils
-#             W = dict({k: v for k, v in params.items() if 'fc' in k})
-#             for i, (k, w) in enumerate(W.items()):
-#                 if False:
-#                     err = torch.norm(torch.matmul(y[i], w.T) -
-#                                      torch.matmul(torch.matmul(self.model.sopl(torch.matmul(y[i], w.T)), w), w.T)) ** 2
-#                     log([err], self.res_dir + '/err_{}_meta.txt'.format(k[2]))
-#                 if True:
-#                     err = torch.mean(torch.norm(y[i] - torch.matmul(y[i], torch.matmul(w.T, w)), dim=1) ** 2).item()
-#                     log([err], self.res_dir + '/err_{}_meta.txt'.format(k[2]))
-#
-#         if False:
-#             for k, err in error.items():
-#                 log(err, self.res_dir + '/err_{}.txt'.format(k))
-#
-#         # log([angle_grad_vec], self.res_dir + '/angle_grad_vec.txt')
-#         # log(angle_grad, self.res_dir + '/ang_grad_meta.txt')
-#         # log(angles, self.res_dir + '/ang.txt')
-#         # log(angles_grad, self.res_dir + '/ang_grad.txt')
-#
-#         """
-#
-#         """
-#         # -- compute angles   # todo: remove
-#         if False:
-#             with torch.no_grad():
-#                 e_sym_vec = [F.softmax(logits) - F.one_hot(label, num_classes=47)]
-#                 feedback_sym = dict({k: v for k, v in params.items() if 'fc' in k})
-#                 for y, i in zip(reversed(activation), reversed(list(feedback_sym))):
-#                     e_sym_vec.insert(0, torch.matmul(e_sym_vec[0], feedback_sym[i]) * (1 - torch.exp(-Beta * y)))
-#
-#                 # -- angle b/w modulator vectors e_FA and e_BP  # todo: remove
-#                 angle = []
-#                 for e_fix, e_sym in zip(e, e_sym_vec):
-#                     angle.append(measure_angle(e_fix, e_sym))
-#
-#                 # -- compute angle between update direction and gradient  # todo: remove
-#                 lr, tre, fiv, nin, elv, trt, frt, etn, ntn = Theta
-#
-#                 y = [*activation, F.softmax(logits, dim=1)]
-#                 angle_grad, my_grad_, sym_grad_, angle_grad_vec = [], [], [], []
-#                 for l in range(1, len(e_sym_vec)):
-#                     sym_grad = - torch.matmul(e_sym_vec[l].T, activation[l - 1])        # symmetric backprop
-#
-#                     if '12' in self.vec:
-#                         my_grad = - lr * torch.matmul(e[l].T, y[l - 1]) - frt * (torch.matmul(y[l].T, y[l - 1])
-#                                     - torch.matmul(torch.matmul(y[l].T, y[l]), feedback_sym['fc{}.weight'.format(l)]))
-#                         # oja + fixed backprop
-#                     elif '16' in self.vec:
-#                         my_grad = - lr * torch.matmul(e[l].T, activation[l - 1]) \
-#                                   - etn * torch.matmul(e[l].T, (e[l - 1] - ntn))        # homeostatic + fixed backprop
-#                     else:
-#                         my_grad = - lr * torch.matmul(e[l].T, activation[l - 1])
-#
-#                     angle_grad.append(measure_angle(sym_grad.ravel(), my_grad.ravel()))
-#                     my_grad_.append(my_grad.ravel())
-#                     sym_grad_.append(sym_grad.ravel())
-#
-#                 angle_grad_vec.append(measure_angle(torch.concat(sym_grad_), torch.concat(my_grad_)))
-#         """
-#
-#     return acc
+@contextmanager
+def my_profiler(function_name='.', quit_code=True):
+    """
+        Context manager for profiling the meta-learning model.
+
+    This function is used to profile the meta-learning model. It uses the
+    `torch.autograd.profiler.profile` function to profile the model and
+    prints the results to the console.
+
+    :
+    """
+    # -- print profiling header
+    print(f'\nProfiling {function_name} . . .\n')
+
+    # -- start profiling
+    with torch.autograd.profiler.profile(record_shapes=True, profile_memory=True, use_cuda=True) as prof:
+        # -- yield to the caller and run the wrapped code
+        yield
+
+    # -- print profiling results
+    total_memory = prof.total_average()
+    print(prof.key_averages().table(sort_by="cpu_memory_usage", row_limit=20))
+    print(total_memory)
+
+    # -- quit if quit_code is True
+    if quit_code:
+        quit()
+    else:
+        print(f'\nFinished profiling {function_name} . . . . . . . . . . . . . .')
+
+
+def stats(test_loader, model, loss_func, res_dir, params, Beta, bc_idx, Theta, vec, dw_old, W0):
+    for x, label in test_loader:
+
+        # -- predict
+        y, logits = _stateless.functional_call(model, params, x.squeeze(1))
+
+        # graph_visualizer(logits, params, res_dir, 'eHebb')
+
+        # -- accuracy
+        pred = F.softmax(logits, dim=1).argmax(dim=1)
+        acc = torch.eq(pred, label).sum().item() / len(label)
+
+        # -- loss
+        loss = loss_func(logits, label.ravel())
+
+        """ 
+           compute Hessian
+
+        *** *** *** *** 
+        """
+        # for param in [v for k, v in params.items() if 'fc4' in k]:
+        #     Hessian = []
+        #     grad = torch.autograd.grad(loss, param, retain_graph=True, create_graph=True, allow_unused=True)[0].reshape(-1)
+        #     n_params = grad.shape[0]
+        #     for j in range(n_params):
+        #         hess = torch.autograd.grad(grad[j], param, retain_graph=True, allow_unused=True)[0].reshape(-1)
+        #         Hessian.append(hess)
+        #
+        #     Hessian = torch.stack(Hessian)
+        #     cond_no = torch.linalg.cond(Hessian).item()
+        #     # print(Hessian.shape, cond_no)
+        cond_no = 0
+        log([cond_no], f'{res_dir}/cond_no.txt')
+
+        with torch.no_grad():
+            """ 
+                Activation stats
+
+            Computes and stores the activation distribution statistics, including 
+            the mean, variance, skewness, and kurtosis. Additionally, it calculates 
+            the mean standard deviation and mean norm over the mini-batch. Moreover, 
+            it saves activations at iterations 5 and 5005.
+            """
+            log([y_.mean().item() for y_ in [*y, F.softmax(logits, dim=1)]], f'{res_dir}/y_mean.txt')
+            log([torch.var(y_) for y_ in [*y, F.softmax(logits, dim=1)]], f'{res_dir}/y_var.txt')
+            log([skew(y_, axis=None) for y_ in [*y, F.softmax(logits, dim=1)]], f'{res_dir}/y_skew.txt')
+            log([kurtosis(y_, axis=None) for y_ in [*y, F.softmax(logits, dim=1)]], f'{res_dir}/y_kurt.txt')
+            log([y_.norm(dim=1).mean().item() for y_ in [*y, F.softmax(logits, dim=1)]], f'{res_dir}/y_norm.txt')
+            log([y_.std(dim=1).mean().item() for y_ in [*y, F.softmax(logits, dim=1)]], f'{res_dir}/y_std.txt')
+
+            if bc_idx % 5000 == 5:
+                for y_ in [*y, F.softmax(logits, dim=1)]:
+                    log(y_, f'{res_dir}/y_{bc_idx}.txt')
+
+            """ 
+                Modulatory signal stats
+                
+            Computes and stores statistics of the modulatory signal (errors) 
+            distribution, such as mean, variance, skewness, and kurtosis. It also 
+            calculates the mean over standard deviation and the mean of the norm over 
+            the mini-batch. Additionally, it saves error signals at iterations 5 and 
+            5005.
+
+            Furthermore, it computes the angle between the modulatory signal (error) 
+            in the test and its corresponding backproped counterpart. Moreover, it 
+            calculates the ratio between the norm of the error and its backproped 
+            analog.
+            """
+            # -- compute modulatory signals
+            feedback = {k: v for k, v in params.items() if 'fk' in k}
+            e = [F.softmax(logits) - F.one_hot(label, num_classes=logits.shape[1])]
+            for y_, i in zip(reversed(y), reversed(list(feedback))):
+                e.insert(0, torch.matmul(e[0], feedback[i]) * (1 - torch.exp(-Beta * y_)))
+
+            log([e_.mean().item() for e_ in e], f'{res_dir}/e_mean.txt')
+            log([torch.var(e_) for e_ in e], f'{res_dir}/e_var.txt')
+            log([skew(e_, axis=None) for e_ in e], f'{res_dir}/e_skew.txt')
+            log([kurtosis(e_, axis=None) for e_ in e], f'{res_dir}/e_kurt.txt')
+            log([e_.norm(dim=1).mean().item() for e_ in e], f'{res_dir}/e_norm.txt')
+            log([e_.std(dim=1).mean().item() for e_ in e], f'{res_dir}/e_std.txt')
+
+            if bc_idx % 5000 == 5:
+                for e_ in e:
+                    log(e_, f'{res_dir}/e_{bc_idx}.txt')
+
+            # -- compute backprop modulatory signals
+            e_sym = [e[-1]]
+            W = {k: v for k, v in params.items() if 'fc' in k}
+            for y_, i in zip(reversed(y), reversed(list(W))):
+                e_sym.insert(0, torch.matmul(e_sym[0], W[i]) * (1 - torch.exp(-Beta * y_)))
+
+            log([measure_angle(e_FA.mean(dim=0), e_BP.mean(dim=0)) for e_FA, e_BP in zip(e, e_sym)],
+                f'{res_dir}/e_ang.txt')
+            log([e_FA.norm(dim=1).mean().item() / e_BP.norm(dim=1).mean().item() for e_FA, e_BP in zip(e, e_sym)],
+                f'{res_dir}/e_ratio.txt')
+
+            """ 
+                Weight stats
+
+            Computes and stores the weight distribution statistics, including the 
+            mean, variance, skewness, and kurtosis. Additionally, it calculates 
+            the mean standard deviation and mean norm over the mini-batch. Moreover, 
+            it saves weight matrices at iterations 5 and 5005.
+            """
+            log([v.mean().item() for k, v in W.items()], f'{res_dir}/w_mean.txt')
+            log([torch.var(v) for k, v in W.items()], f'{res_dir}/w_var.txt')
+            log([skew(v, axis=None) for k, v in W.items()], f'{res_dir}/w_skew.txt')
+            log([kurtosis(v, axis=None) for k, v in W.items()], f'{res_dir}/w_kurt.txt')
+            log([torch.linalg.norm(v) for k, v in W.items()], f'{res_dir}/w_norm.txt')
+            log([torch.std(v) for k, v in W.items()], f'{res_dir}/w_std.txt')
+
+            """ 
+                Weight update stats
+                
+            Computes the mean, variance, standard deviation, and norm of the 
+            pseudo-gradient update term.
+            
+            Then, we look at the statistics of the weight updates. We compute the
+            weight updates for all layers based on the plasticity rule and log
+            the mean, standard deviation, and variance of the weight updates to
+            files.        
+            """
+            # -- compute pseudo-gradient term
+            pseudo_grad = [torch.matmul(e_post.T, y_pre) for y_pre, e_post in zip(y, e[1:])]
+
+            log([torch.mean(g) for g in pseudo_grad], f'{res_dir}/pseudo_mean.txt')
+            log([torch.var(g) for g in pseudo_grad], f'{res_dir}/pseudo_var.txt')
+            log([torch.linalg.norm(g) for g in pseudo_grad], f'{res_dir}/pseudo_norm.txt')
+            log([torch.std(g) for g in pseudo_grad], f'{res_dir}/pseudo_std.txt')
+
+            if bc_idx % 5000 == 5:
+                for g in pseudo_grad:
+                    log(g, f'{res_dir}/pseudo_{bc_idx}.txt')
+
+            # -- compute eHebb term
+            if '2' in vec:
+                eHebb = [torch.matmul(e_post.T, e_pre) for e_pre, e_post in zip(e[:-1], e[1:])]
+
+                log([torch.mean(eHebb_) for eHebb_ in eHebb], f'{res_dir}/eHebb_mean.txt')
+                log([torch.var(eHebb_) for eHebb_ in eHebb], f'{res_dir}/eHebb_var.txt')
+                log([torch.linalg.norm(eHebb_) for eHebb_ in eHebb], f'{res_dir}/eHebb_norm.txt')
+                log([torch.std(eHebb_) for eHebb_ in eHebb], f'{res_dir}/eHebb_std.txt')
+
+            # -- compute Oja's Subspace term
+            if '9' in vec:
+                Oja = [torch.matmul(y_post.T, y_pre) - torch.matmul(torch.matmul(y_post.T, y_post), w)
+                       for y_pre, y_post, w in zip(y, [*y[1:], F.softmax(logits, dim=1)], W.values())]
+
+                log([torch.mean(Oja_) for Oja_ in Oja], f'{res_dir}/Oja_mean.txt')
+                log([torch.var(Oja_) for Oja_ in Oja], f'{res_dir}/Oja_var.txt')
+                log([torch.linalg.norm(Oja_) for Oja_ in Oja], f'{res_dir}/Oja_norm.txt')
+                log([torch.std(Oja_) for Oja_ in Oja], f'{res_dir}/Oja_std.txt')
+
+            # -- compute aggregated update term
+            dw = []
+            for i, g in enumerate(pseudo_grad):
+                dw.append(Theta[0] * g)
+                if '2' in vec:
+                    dw[i] += Theta[1] * eHebb[i]
+                if '9' in vec:
+                    dw[i] += Theta[2] * Oja[i]
+
+            log([torch.mean(dw_) for dw_ in dw], f'{res_dir}/dw_mean.txt')
+            log([torch.var(dw_) for dw_ in dw], f'{res_dir}/dw_var.txt')
+            log([torch.linalg.norm(dw_) for dw_ in dw], f'{res_dir}/dw_norm.txt')
+            log([torch.std(dw_) for dw_ in dw], f'{res_dir}/dw_std.txt')
+
+            # -- compute cosine similarity between two consecutive weight updates
+            log([cosine_similarity(v1.view(1, -1), v2.view(1, -1))[0, 0] for v1, v2 in zip(dw, dw_old)],
+                f'{res_dir}/WtWt1_cosim.txt')
+
+            # -- compute cosine similarity between updated weights and W0 and their distance
+            log([cosine_similarity(wt.view(1, -1), w0.view(1, -1))[0, 0] for wt, w0 in zip([w for w in W.values()], W0)],
+                f'{res_dir}/WtW0_cosim.txt')
+            log([torch.linalg.norm(wt - w0) for wt, w0 in zip([w for w in W.values()], W0)], f'{res_dir}/WtW0_dist.txt')
+
+            """
+                Update confusion
+                
+            We measure the weight update confusion by computing the cosine similarity
+            between the weight updates computed by two different mini-batches. 
+            """
+            # -- compute pseudo-gradient
+            ps1 = [torch.matmul(e_post[:50].T, y_pre[:50]) for y_pre, e_post in zip(y, e[1:])]
+            ps2 = [torch.matmul(e_post[50:].T, y_pre[50:]) for y_pre, e_post in zip(y, e[1:])]
+
+            # -- compute cosine similarity between weight gradients based on two different mini-batches
+            log([cosine_similarity(b1.view(1, -1), b2.view(1, -1))[0, 0] for b1, b2 in zip(ps1, ps2)],
+                f'{res_dir}/pseudo_confusion.txt')
+
+            # -- compute eHebb term
+            if '2' in vec:
+                eH1 = [torch.matmul(e_post[:50].T, e_pre[:50]) for e_pre, e_post in zip(e[:-1], e[1:])]
+                eH2 = [torch.matmul(e_post[50:].T, e_pre[50:]) for e_pre, e_post in zip(e[:-1], e[1:])]
+
+                # -- compute cosine similarity between eHebb direction based on two different mini-batches
+                log([cosine_similarity(b1.view(1, -1), b2.view(1, -1))[0, 0] for b1, b2 in zip(eH1, eH2)],
+                    f'{res_dir}/eHebb_confusion.txt')
+
+            # -- compute Oja's Subspace rule
+            if '9' in vec:
+                Oj1 = [torch.matmul(y_post[:50].T, y_pre[:50]) -
+                       torch.matmul(torch.matmul(y_post[:50].T, y_post[:50]), w)
+                       for y_pre, y_post, w in zip(y, [*y[1:], F.softmax(logits, dim=1)], W.values())]
+                Oj2 = [torch.matmul(y_post[50:].T, y_pre[50:]) -
+                       torch.matmul(torch.matmul(y_post[50:].T, y_post[50:]), w)
+                       for y_pre, y_post, w in zip(y, [*y[1:], F.softmax(logits, dim=1)], W.values())]
+
+                # -- compute cosine similarity between Oja direction based on two different mini-batches
+                log([cosine_similarity(b1.view(1, -1), b2.view(1, -1))[0, 0] for b1, b2 in zip(Oj1, Oj2)],
+                    f'{res_dir}/Oja_confusion.txt')
+
+            # -- compute aggregated update term
+            dw_b1, dw_b2 = [], []
+            for i, g in enumerate(zip(ps1, ps2)):
+                dw_b1.append(Theta[0] * g[0])
+                dw_b2.append(Theta[0] * g[1])
+                if '2' in vec:
+                    dw_b1[i] += Theta[1] * eH1[i]
+                    dw_b2[i] += Theta[1] * eH2[i]
+                if '9' in vec:
+                    dw_b1[i] += Theta[2] * Oj1[i]
+                    dw_b2[i] += Theta[2] * Oj2[i]
+
+            # -- compute cosine similarity between the aggregated weight updates based on two different mini-batches
+            log([cosine_similarity(b1.view(1, -1), b2.view(1, -1))[0, 0] for b1, b2 in zip(dw_b1, dw_b2)],
+                f'{res_dir}/dw_confusion.txt')
+
+            """ 
+                orthonormality
+                
+            Compute orthonormality error for the weight matrices.
+            """
+            log([(y[i] - torch.matmul(torch.matmul(y[i], w.T), w)).norm(dim=1).mean() ** 2
+                 for i, w in enumerate(W.values())], f'{res_dir}/ort.txt')
+
+            """ 
+                compute ||B||/||W|| for all layers
+            
+            Navid: The ratio between the norm of the feedback connections and the norm 
+            of the feedforward connections is computed for all layers and logged to a 
+            file. I found that when using the feedback alignment (F_FA), this ratio is 
+            very close to 1 for all layers, which means that there are no signs of 
+            vanishing gradients.
+
+            Keeping it for further studies.
+            """
+            norm_ratio = []
+            W = (v for k, v in params.items() if 'fc' in k)  # fixme: change to fd later
+            B = (v for k, v in params.items() if 'fk' in k)
+            for w, b in zip(W, B):
+                norm_ratio.append(torch.linalg.norm(b).item() / torch.linalg.norm(w).item())
+            log(norm_ratio, f'{res_dir}/norm_ratio.txt')
+
+            # -- compute ratio e_BP/e_FA
+            mod_ratio = []
+            for i in range(len(norm_ratio)):
+                product = 1
+                for j in range(i, len(norm_ratio)):
+                    product *= norm_ratio[j]
+                mod_ratio.append(product)
+
+            log(mod_ratio, f'{res_dir}/mod_ratio.txt')
+
+    return loss, acc, dw
+
+
+class Plot:
+    def __init__(self, res_dir):
+        self.res_dir = res_dir
+        self.colors = ['lightcoral', 'lightsalmon', 'lightyellow', 'lightgreen', 'lightblue', 'lightteal']
+        self.edgecolors = ['red', 'orange', 'yellow', 'green', 'blue', 'teal']
+
+    @staticmethod
+    def comp_moving_avg(vector, period):
+        """
+            Compute moving average.
+        """
+        ret = np.cumsum(vector, dtype=float)
+        ret[period:] = ret[period:] - ret[:-period]
+
+        return ret[period - 1:] / period
+
+    def compute_yrange(self, z):
+        # -- Compute the 25th and 75th percentiles
+        q25, q75 = np.percentile(z, [25, 98])
+
+        # -- Compute the inter-quartile range
+        iqr = q75 - q25
+
+        # -- Compute the upper and lower bounds
+        upper_bound = q75 + (1.5 * iqr)
+        lower_bound = -0.1
+
+        return [lower_bound, upper_bound]
+
+    def loss(self):
+        """
+            Plot the loss
+        """
+        # -- load data
+        loss = np.loadtxt(f'{self.res_dir}/loss.txt')
+
+        # -- plot
+        plt.plot(range(len(loss)), loss)
+        plt.title('Loss')
+        plt.savefig(f'{self.res_dir}/loss', bbox_inches='tight')
+        plt.close()
+
+    def cond_no(self):
+        """
+            Plot condition number of Hessian for layer W_{3,4}
+        """
+        # -- load data
+        loss = np.loadtxt(f'{self.res_dir}/cond_no.txt')
+
+        per = 11
+        z = self.comp_moving_avg(loss, period=per)
+        plt.plot(np.array(range(len(z))) + int((per - 1) / 2), z)
+
+        # -- plot
+        # plt.plot(range(len(loss)), loss)
+        plt.ylim([0.2e9, 1.2e9])
+        plt.title('Condition number')
+        plt.savefig(f'{self.res_dir}/cond_no', bbox_inches='tight')
+        plt.close()
+
+    def accuracy(self):
+        """
+            Plot the accuracy
+        """
+        # -- load data
+        acc = np.loadtxt(f'{self.res_dir}/acc.txt')
+
+        # -- plot
+        plt.plot(range(len(acc)), acc)
+        plt.ylim([0, 1])
+        plt.title('Accuracy')
+        plt.savefig(f'{self.res_dir}/acc', bbox_inches='tight')
+        plt.close()
+
+    def plot_stats(self, filename, label_func, title, cols=None, ylim='auto'):
+        """
+            Plot per weight and per layer statistics
+        """
+        # -- load data
+        z = np.loadtxt(f'{self.res_dir}/{filename}.txt')
+
+        # -- plot
+        if cols is None:
+            cols = range(len(z[0]))
+        else:
+            pass
+        for i in cols:
+            plt.plot(range(len(z)), z[:, i], color=self.edgecolors[i], label=label_func(i))
+
+        # -- store
+        plt.legend()
+        if ylim is 'auto':
+            plt.ylim(self.compute_yrange(z))
+        elif ylim is None:
+            pass
+        else:
+            plt.ylim(ylim)
+        plt.title(title)
+        plt.savefig(f'{self.res_dir}/{filename}', bbox_inches='tight')
+        plt.close()
+
+    def plot_dist(self, variable, idx, xlabel, xlim, label_func):
+        """
+            Plot the distribution of the gradients and activations for each layer
+        """
+        # Read in the data from the file
+        with open(f'{self.res_dir}/{variable}_{idx}.txt', 'r') as f:
+            data = [[float(num) for num in line.split()] for line in f]
+
+        # Create a figure and axis object
+        fig, ax = plt.subplots()
+
+        # Loop through each row and plot the distribution
+        for i, row in enumerate(data):
+            n, bins = np.histogram(row, bins=500, density=True)
+
+            # Compute bin centers
+            bin_centers = (bins[:-1] + bins[1:]) / 2
+
+            # Plot bin center vs bin frequency
+
+            # define label as a function of the variable and index
+            ax.plot(bin_centers, n, color=self.edgecolors[i], label=label_func(variable, i))
+
+        # Set axis labels and legend
+        ax.set_xlabel(xlabel)
+        ax.set_ylabel('Frequency')
+        ax.legend()
+
+        plt.xlim(xlim)
+        plt.ylim([0, 50])
+
+        # Show the plot
+        plt.savefig(f'{self.res_dir}/dist_{variable}_{idx}', bbox_inches='tight')
+        plt.close()
+
+    def __call__(self, *args, **kwargs):
+
+        # -- performance
+        self.loss()
+        self.accuracy()
+
+        for stat in ['mean', 'var', 'skew', 'kurt', 'norm', 'std']:
+            # -- activation stats
+            label_func = lambda x: r'$y_{}$'.format(x)
+            self.plot_stats(f'y_{stat}', label_func, f'{stat} of activations')
+
+            # -- weight stats
+            label_func_w = lambda x: r'$w_{{{},{}}}$'.format(x, x+1)
+            self.plot_stats(f'w_{stat}', label_func_w, f'{stat} of weights')
+
+            # -- error stats
+            label_func_e = lambda x: r'$e_{}$'.format(x)
+            self.plot_stats(f'e_{stat}', label_func_e, f'{stat} of error signals')
+
+        for stat in ['ang', 'ratio']:
+            self.plot_stats(f'e_{stat}', label_func_e, f'{stat} of error signals and backprop analogs')
+
+        for stat in ['mean', 'var', 'norm', 'std', 'confusion']:
+            # -- weight update stats and confusion
+            self.plot_stats(f'dw_{stat}', label_func_w, f'{stat} of aggregated update term')
+            self.plot_stats(f'pseudo_{stat}', label_func_w, f'{stat} of pseudo-grad update term')
+            for rule in ['eHebb', 'Oja']:
+                try:
+                    self.plot_stats(f'{rule}_{stat}', label_func_w, f'{stat} of {rule} update term')
+                except:
+                    pass
+
+        # -- orthonormality
+        self.plot_stats('ort', label_func_w, f'Orthonormality error of weight matrices')
+
+        # -- ratios
+        self.plot_stats('mod_ratio', label_func_e, r'Ratio $\|e_{FA}\|/\|e_{BP}\|$')
+        self.plot_stats('norm_ratio', label_func_w, r'Ratio $\|B\|/\|W\|$')
+
+        # -- cosine similarity b/w two consecutive weight updates
+        self.plot_stats('WtWt1_cosim', label_func_w, 'Cosine similarity b/w two consecutive weight updates')
+
+        # -- distance between updated weights and W0 and their cosine similarity
+        self.plot_stats('WtW0_dist', label_func_w, 'Distance between updated weights and W0')
+        self.plot_stats('WtW0_cosim', label_func_w, 'Cosine similarity between updated weights and W0')
+
+        # -- distributions
+        for i in range(5, 5006, 5000):
+            # activations y
+            label_func = lambda x, y: r'${}_{}$'.format(x, y)
+            self.plot_dist('y', i, 'activations', [-1e-2, 2e-1], label_func)
+
+            # backward gradients e = dL/dz
+            self.plot_dist('e', i, 'error', [-1e-1, 1e-1], label_func)
+
+            # weight gradients dL/dw
+            label_func = lambda x, y: r'${}_{{{},{}}}$'.format(x, y, y+1)
+            self.plot_dist('pseudo', i, 'pseudo-gradient', [-2e-1, 2e-1], label_func)
+
+
+def main(res_dir):
+    plot = Plot(res_dir)
+    plot()
+
+
+if __name__ == '__main__':
+    res_dir = '/Users/nshervt/Private/Research/PostDoc/MetaPlasticity/Codes/MetaPlasticity/results/figures/results'
+
+    tests = []
+
+    tests.append('MNIST/2023-05-28_11-46-12_18')
+    tests.append('MNIST/2023-05-28_11-46-25_16')
+    tests.append('MNIST/2023-05-28_11-46-35_37')
+
+    for test_dir in tests:
+        main(f'{res_dir}/{test_dir}')
