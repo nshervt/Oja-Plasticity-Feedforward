@@ -89,6 +89,8 @@ class Train:
         # -- optimizer settings
         self.OptimAdpt = MyOptimizer(generic_rule, args.vec, self.fbk, Theta)
         self.loss_func = nn.CrossEntropyLoss()
+        self.vec = args.vec
+        self.Theta = Theta
 
         # -- logging settings
         self.res_dir = args.res_dir
