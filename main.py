@@ -111,7 +111,15 @@ class Train:
 
     def reinitialize(self):
 
-        self.model.apply(self.weights_init)
+        for name, m in self.model.named_modules():
+            if isinstance(m, torch.nn.Linear) and name.startswith('fc'):
+                # -- init forward weights
+                init_range = torch.sqrt(torch.tensor(6.0 / (m.in_features + m.out_features)))
+                m.weight.data.uniform_(-init_range, init_range)
+            elif isinstance(m, torch.nn.Linear) and name.startswith('fk'):
+                # -- init backward weights
+                init_range = torch.sqrt(torch.tensor(6.0 / (m.in_features + m.out_features)))
+                m.weight.data.uniform_(-init_range, init_range)
 
         # -- initialize feedback weights
         n_layers = len([name for name, _ in self.model.named_children() if 'fc' in name])
