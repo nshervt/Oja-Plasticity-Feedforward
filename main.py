@@ -95,20 +95,6 @@ class Train:
         self.test_name = args.test_name
         self.plot = Plot(self.res_dir)
 
-    @staticmethod
-    def weights_init(m):
-
-        classname = m.__class__.__name__
-        if classname.find('Linear') != -1:
-
-            # -- xavier init (uniform)
-            init_range = torch.sqrt(torch.tensor(6.0 / (m.in_features + m.out_features)))
-            m.weight.data.uniform_(-init_range, init_range)
-
-            # -- naive init (normal)
-            # m.weight.data.normal_(0, 1)
-            # m.weight.data *= 1e-2
-
     def reinitialize(self):
 
         for name, m in self.model.named_modules():
