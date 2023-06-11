@@ -116,6 +116,16 @@ class Train:
         model = MyModel(in_dim=dim * dim, out_dim=10)
         model.add_feedback_pathways()
 
+        # -- set param attributes
+        for key, mod in model.named_children():
+            for param in mod.parameters():
+                param.classname = mod.__class__.__name__
+                param.requires_grad = 'fk' not in key
+                try:
+                    param.padding, param.out_channels = mod.padding, mod.out_channels
+                except AttributeError:
+                    param.padding, param.out_channels = None, None
+
         return model
 
     def reinitialize(self):
@@ -133,12 +143,14 @@ class Train:
             for i in range(1, n_layers + 1):
                 getattr(self.model, f'fk{i}').weight.data = getattr(self.model, f'fd{i}').weight.data
 
-        # -- no grad for feedback connections
-        for key, val in self.model.named_parameters():
-            val.requires_grad = 'fk' not in key
-
         # -- clone params
         params = {key: val.clone() for key, val in self.model.named_parameters() if '.' in key}
+        named_parameters = dict(self.model.named_parameters())
+        for key in params:
+            params[key].__dict__.update({
+                'classname': named_parameters[key].classname,
+                'padding': named_parameters[key].padding,
+                'out_channels': named_parameters[key].out_channels})
 
         return params
 

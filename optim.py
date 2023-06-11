@@ -25,7 +25,11 @@ def generic_rule(activation, e, params, feedback, vec, fbk, Theta):
     i = 0
     for k, p in params.items():
         if 'fd' in k:
-            p.update = - Theta[0] * torch.matmul(e[i + 1].T, activation[i])
+            if 'Linear' in p.classname:
+                p.update = - Theta[0] * torch.matmul(e[i + 1].T, activation[i])
+            elif 'Conv2d' in p.classname:
+                p.update = - Theta[0] * F.conv2d(activation[i].transpose(0, 1), e[i + 1].transpose(0, 1),
+                                                 padding=p.padding).transpose(0, 1)
 
             if '2' in vec:
                 p.update -= Theta[1] * torch.matmul(e[i + 1].T, e[i])
@@ -34,14 +38,16 @@ def generic_rule(activation, e, params, feedback, vec, fbk, Theta):
                                        torch.matmul(torch.matmul(activation[i + 1].T, activation[i + 1]), p))
 
             params[k] = p + p.update
+            params[k].__dict__.update({'classname': p.classname, 'padding': p.padding, 'out_channels': p.out_channels})
 
             i += 1
 
     if fbk == 'sym':
         # -- feedback update (symmetric)
-        feedback_ = {k: v for k, v in params.items() if 'fd' in k}
-        for i, ((k, B), (k_, _)) in enumerate(zip(feedback.items(), feedback_.items())):
-            params[k].data = params[k_]
+        forward = [k for k, v in params.items() if 'fd' in k and 'weight' in k]
+        for (k, B), fd_k in zip(feedback.items(), forward):
+            params[k].data = params[fd_k]
+            params[k].__dict__.update({'classname': B.classname, 'padding': B.padding, 'out_channels': B.out_channels})
 
 
 class MyOptimizer:
@@ -50,6 +56,20 @@ class MyOptimizer:
         self.vec = vec
         self.fbk = fbk
         self.Theta = Theta
+
+    def error_signal(self, logits, label, activation, feedback, Beta):
+
+        e = [F.softmax(logits) - F.one_hot(label, num_classes=logits.shape[1])]
+        for y, B in zip(reversed(activation), reversed(list(feedback.values()))):
+            if 'Linear' in B.classname:
+                e.insert(0, torch.matmul(e[0], B) * (1 - torch.exp(-Beta * y)))
+            elif 'Conv2d' in B.classname:
+                if len(e[0].shape) == 2:
+                    dim = int((e[0].shape[1] / B.out_channels) ** 0.5)
+                    e[0] = e[0].view(-1, B.out_channels, dim, dim)
+                e.insert(0, F.conv_transpose2d(e[0], B, padding=B.padding) * (1 - torch.exp(-Beta * y)))
+
+        return e
 
     def __call__(self, params, logits, label, activation, Beta):
 
@@ -66,9 +86,7 @@ class MyOptimizer:
         """
         # -- error signal
         feedback = {k: v for k, v in params.items() if 'fk' in k}
-        e = [F.softmax(logits) - F.one_hot(label, num_classes=logits.shape[1])]
-        for y, i in zip(reversed(activation), reversed(list(feedback))):
-            e.insert(0, torch.matmul(e[0], feedback[i]) * (1 - torch.exp(-Beta * y)))
+        e = self.error_signal(logits, label, activation, feedback, Beta)
 
         # -- weight update
         self.update_rule([*activation, F.softmax(logits, dim=1)], e, params, feedback, self.vec, self.fbk, self.Theta)
