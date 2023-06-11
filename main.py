@@ -1,4 +1,5 @@
 import os
+import copy
 import torch
 import argparse
 import warnings
@@ -29,16 +30,24 @@ class MyModel(nn.Module):
         self.fd4 = nn.Linear(100, 70, bias=False)
         self.fd5 = nn.Linear(70, out_dim, bias=False)
 
-        # -- feedback
-        self.fk1 = nn.Linear(in_dim, 170, bias=False)
-        self.fk2 = nn.Linear(170, 130, bias=False)
-        self.fk3 = nn.Linear(130, 100, bias=False)
-        self.fk4 = nn.Linear(100, 70, bias=False)
-        self.fk5 = nn.Linear(70, out_dim, bias=False)
-
         # -- non-linearity
         self.Beta = 10
         self.sopl = nn.Softplus(beta=self.Beta)
+
+    def add_feedback_pathways(self):
+        """
+        Adds feedback pathways to the model.
+
+        This method creates a deep copy of each forward pathway layer and
+        adds it to the model as a new feedback pathway layer. Per our naming
+        convention, each feedback pathway layer is named as `fk` followed by
+        a unique integer index.
+
+        :return: None
+        """
+        # -- feedback pathways
+        for i, layer in enumerate([layer for name, layer in self.named_children() if 'fd' in name]):
+            setattr(self, f"fk{i + 1}", copy.deepcopy(layer))
 
     def forward(self, x):
 
@@ -78,10 +87,10 @@ class Train:
         test_sampler = SubsetRandomSampler(np.random.choice(range(10000), n_test, False))
         self.test_loader = DataLoader(dataset_test, batch_size=n_test, sampler=test_sampler)
 
-        # -- model settings
-        self.model = MyModel(in_dim=in_dim, out_dim=10)
         self.fbk = args.fbk
         self.fk_xavier_normal = False
+        # -- load model
+        self.model = self.load_model(dim) # todo: .to(self.device)
 
         # -- training settings
         self.epochs = args.epochs
@@ -96,6 +105,16 @@ class Train:
         self.res_dir = args.res_dir
         self.test_name = args.test_name
         self.plot = Plot(self.res_dir)
+
+    def load_model(self, dim):
+        """
+            Load classifier model
+        """
+
+        model = MyModel(in_dim=dim * dim, out_dim=10)
+        model.add_feedback_pathways()
+
+        return model
 
     def reinitialize(self):
 
