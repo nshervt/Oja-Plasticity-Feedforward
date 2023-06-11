@@ -257,7 +257,7 @@ def stats(test_loader, model, loss_func, res_dir, params, Beta, bc_idx, Theta, v
 
             # -- compute cosine similarity between two consecutive weight updates
             log([cosine_similarity(v1.view(1, -1), v2.view(1, -1))[0, 0] for v1, v2 in zip(dw, dw_old)],
-                f'{res_dir}/WtWt1_cosim.txt')
+                f'{res_dir}/dWtdWt1_cosim.txt')
 
             # -- compute cosine similarity between updated weights and W0 and their distance
             log([cosine_similarity(wt.view(1, -1), w0.view(1, -1))[0, 0] for wt, w0 in zip([w for w in W.values()], W0)],
@@ -531,7 +531,7 @@ class Plot:
         self.plot_stats('norm_ratio', label_func_w, r'Ratio $\|B\|/\|W\|$')
 
         # -- cosine similarity b/w two consecutive weight updates
-        self.plot_stats('WtWt1_cosim', label_func_w, 'Cosine similarity b/w two consecutive weight updates')
+        self.plot_stats('dWtdWt1_cosim', label_func_w, 'Cosine similarity b/w two consecutive weight updates')
 
         # -- distance between updated weights and W0 and their cosine similarity
         self.plot_stats('WtW0_dist', label_func_w, 'Distance between updated weights and W0')
