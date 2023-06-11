@@ -172,7 +172,6 @@ class Train:
 def parse_args():
     desc = "Pytorch implementation of feedback alignment."
     parser = argparse.ArgumentParser(description=desc)
-    args = parser.parse_args()
 
     # -- set training params
     parser.add_argument('--seed', type=int, default=5, help='Random seed.')
@@ -187,7 +186,9 @@ def parse_args():
                              'adaptation.')
 
     # -- set plasticity params
-    parser.add_argument('--Theta', nargs='*', default=[], help='Plasticity hyper-parameters.')
+    parser.add_argument('--Theta', nargs='*', default=[0.01], help='Plasticity hyper-parameters.')
+
+    args = parser.parse_args()
 
     # -- set save directory
     args.test_name = 'MNIST'
