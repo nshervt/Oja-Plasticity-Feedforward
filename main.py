@@ -88,7 +88,6 @@ class Train:
         self.test_loader = DataLoader(dataset_test, batch_size=n_test, sampler=test_sampler)
 
         self.fbk = args.fbk
-        self.fk_xavier_normal = False
         # -- load model
         self.model = self.load_model(dim) # todo: .to(self.device)
 
@@ -124,14 +123,8 @@ class Train:
             elif isinstance(m, torch.nn.Conv2d):
                 torch.nn.init.xavier_uniform(m.weight)
 
-        # -- initialize feedback weights
-        n_layers = len([name for name, _ in self.model.named_children() if 'fd' in name])
-        if self.fk_xavier_normal and self.fbk == 'fix':
-            print('Feedback Xavier init: normal')
-            for i in range(1, n_layers + 1):
-                nn.init.xavier_normal_(getattr(self.model, f'fk{i}').weight.data)
-
         # -- enforce symmetric feedback initialization when backprop is training
+        n_layers = len([name for name, _ in self.model.named_children() if 'fd' in name])
         if self.fbk == 'sym':
             for i in range(1, n_layers + 1):
                 getattr(self.model, f'fk{i}').weight.data = getattr(self.model, f'fd{i}').weight.data
