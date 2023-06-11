@@ -24,7 +24,7 @@ def generic_rule(activation, e, params, feedback, vec, fbk, Theta):
     # -- weight update
     i = 0
     for k, p in params.items():
-        if 'fc' in k:
+        if 'fd' in k:
             p.update = - Theta[0] * torch.matmul(e[i + 1].T, activation[i])
 
             if '2' in vec:
@@ -39,7 +39,7 @@ def generic_rule(activation, e, params, feedback, vec, fbk, Theta):
 
     if fbk == 'sym':
         # -- feedback update (symmetric)
-        feedback_ = dict({k: v for k, v in params.items() if 'fc' in k})
+        feedback_ = dict({k: v for k, v in params.items() if 'fd' in k})
         for i, ((k, B), (k_, _)) in enumerate(zip(feedback.items(), feedback_.items())):
             params[k].data = params[k_]
 

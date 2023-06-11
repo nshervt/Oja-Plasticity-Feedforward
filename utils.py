@@ -108,7 +108,7 @@ def stats(test_loader, model, loss_func, res_dir, params, Beta, bc_idx, Theta, v
 
         *** *** *** *** 
         """
-        # for param in [v for k, v in params.items() if 'fc4' in k]:
+        # for param in [v for k, v in params.items() if 'fd4' in k]:
         #     Hessian = []
         #     grad = torch.autograd.grad(loss, param, retain_graph=True, create_graph=True, allow_unused=True)[0].reshape(-1)
         #     n_params = grad.shape[0]
@@ -175,7 +175,7 @@ def stats(test_loader, model, loss_func, res_dir, params, Beta, bc_idx, Theta, v
 
             # -- compute backprop modulatory signals
             e_sym = [e[-1]]
-            W = {k: v for k, v in params.items() if 'fc' in k}
+            W = {k: v for k, v in params.items() if 'fd' in k}
             for y_, i in zip(reversed(y), reversed(list(W))):
                 e_sym.insert(0, torch.matmul(e_sym[0], W[i]) * (1 - torch.exp(-Beta * y_)))
 
@@ -336,7 +336,7 @@ def stats(test_loader, model, loss_func, res_dir, params, Beta, bc_idx, Theta, v
             Keeping it for further studies.
             """
             norm_ratio = []
-            W = (v for k, v in params.items() if 'fc' in k)  # fixme: change to fd later
+            W = (v for k, v in params.items() if 'fd' in k)  # fixme: change to fd later
             B = (v for k, v in params.items() if 'fk' in k)
             for w, b in zip(W, B):
                 norm_ratio.append(torch.linalg.norm(b).item() / torch.linalg.norm(w).item())

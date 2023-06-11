@@ -23,11 +23,11 @@ class MyModel(nn.Module):
         super(MyModel, self).__init__()
 
         # -- prediction params
-        self.fc1 = nn.Linear(in_dim, 170, bias=False)
-        self.fc2 = nn.Linear(170, 130, bias=False)
-        self.fc3 = nn.Linear(130, 100, bias=False)
-        self.fc4 = nn.Linear(100, 70, bias=False)
-        self.fc5 = nn.Linear(70, out_dim, bias=False)
+        self.fd1 = nn.Linear(in_dim, 170, bias=False)
+        self.fd2 = nn.Linear(170, 130, bias=False)
+        self.fd3 = nn.Linear(130, 100, bias=False)
+        self.fd4 = nn.Linear(100, 70, bias=False)
+        self.fd5 = nn.Linear(70, out_dim, bias=False)
 
         # -- feedback
         self.fk1 = nn.Linear(in_dim, 170, bias=False)
@@ -44,11 +44,11 @@ class MyModel(nn.Module):
 
         y0 = x.view(x.shape[0], -1)
 
-        y1 = self.sopl(self.fc1(y0))
-        y2 = self.sopl(self.fc2(y1))
-        y3 = self.sopl(self.fc3(y2))
-        y4 = self.sopl(self.fc4(y3))
-        return (y0, y1, y2, y3, y4), self.fc5(y4)
+        y1 = self.sopl(self.fd1(y0))
+        y2 = self.sopl(self.fd2(y1))
+        y3 = self.sopl(self.fd3(y2))
+        y4 = self.sopl(self.fd4(y3))
+        return (y0, y1, y2, y3, y4), self.fd5(y4)
 
 
 class Train:
@@ -100,7 +100,7 @@ class Train:
     def reinitialize(self):
 
         for name, m in self.model.named_modules():
-            if isinstance(m, torch.nn.Linear) and name.startswith('fc'):
+            if isinstance(m, torch.nn.Linear) and name.startswith('fd'):
                 # -- init forward weights
                 init_range = torch.sqrt(torch.tensor(6.0 / (m.in_features + m.out_features)))
                 m.weight.data.uniform_(-init_range, init_range)
@@ -110,7 +110,7 @@ class Train:
                 m.weight.data.uniform_(-init_range, init_range)
 
         # -- initialize feedback weights
-        n_layers = len([name for name, _ in self.model.named_children() if 'fc' in name])
+        n_layers = len([name for name, _ in self.model.named_children() if 'fd' in name])
         if self.fk_xavier_normal and self.fbk == 'fix':
             print('Feedback Xavier init: normal')
             for i in range(1, n_layers + 1):
@@ -119,7 +119,7 @@ class Train:
         # -- enforce symmetric feedback initialization when backprop is training
         if self.fbk == 'sym':
             for i in range(1, n_layers + 1):
-                getattr(self.model, f'fk{i}').weight.data = getattr(self.model, f'fc{i}').weight.data
+                getattr(self.model, f'fk{i}').weight.data = getattr(self.model, f'fd{i}').weight.data
 
         # -- no grad for feedback connections
         for key, val in self.model.named_parameters():
@@ -137,10 +137,10 @@ class Train:
         params = self.reinitialize()
 
         # -- initialize dw with zeros
-        dw = [torch.zeros_like(val) for key, val in params.items() if 'fc' in key]
+        dw = [torch.zeros_like(val) for key, val in params.items() if 'fd' in key]
 
         # generate a clone of params
-        W0 = [val.clone() for key, val in params.items() if 'fc' in key]
+        W0 = [val.clone() for key, val in params.items() if 'fd' in key]
 
         for ep_idx in range(0, self.epochs):
 
