@@ -39,7 +39,7 @@ def generic_rule(activation, e, params, feedback, vec, fbk, Theta):
 
     if fbk == 'sym':
         # -- feedback update (symmetric)
-        feedback_ = dict({k: v for k, v in params.items() if 'fd' in k})
+        feedback_ = {k: v for k, v in params.items() if 'fd' in k}
         for i, ((k, B), (k_, _)) in enumerate(zip(feedback.items(), feedback_.items())):
             params[k].data = params[k_]
 
@@ -65,7 +65,7 @@ class MyOptimizer:
         :return:
         """
         # -- error
-        feedback = dict({k: v for k, v in params.items() if 'fk' in k})
+        feedback = {k: v for k, v in params.items() if 'fk' in k}
         e = [F.softmax(logits) - F.one_hot(label, num_classes=logits.shape[1])]
         for y, i in zip(reversed(activation), reversed(list(feedback))):
             e.insert(0, torch.matmul(e[0], feedback[i]) * (1 - torch.exp(-Beta * y)))
