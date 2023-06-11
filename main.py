@@ -172,21 +172,24 @@ class Train:
 def parse_args():
     desc = "Pytorch implementation of feedback alignment."
     parser = argparse.ArgumentParser(description=desc)
-
     args = parser.parse_args()
 
-    args.fbk = 'fix'
-    args.vec = []
-    args.test_name = 'MNIST'
-    test_sub_name = ''
+    # -- set training params
     args.epochs = 1
     args.batch_size = 1
+
+    # -- set plasticity rules
+    args.fbk = 'fix'
+    args.vec = []
 
     # -- set plasticity params
     args.Theta =[0.08 , -0.00   , 0.]  # F_FA
     # args.Theta =[0.01, 0, -0.0040]  # F_Oja
     # args.Theta =[0.011  , -0.05   , -0.005]  # F_bio
 
+    # -- set save directory
+    args.test_name = 'MNIST'
+    test_sub_name = ''
     args.res_dir = f'./results/{args.test_name}/{test_sub_name}/' \
         f'{datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")}_{str(randrange(40))}'
 
