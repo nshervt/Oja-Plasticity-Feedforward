@@ -92,7 +92,7 @@ def stats(test_loader, model, loss_func, res_dir, params, Beta, bc_idx, Theta, v
     for x, label in test_loader:
 
         # -- predict
-        y, logits = _stateless.functional_call(model, params, x.squeeze(1))
+        y, logits = _stateless.functional_call(model, params, x)
 
         # graph_visualizer(logits, params, res_dir, 'eHebb')
 
