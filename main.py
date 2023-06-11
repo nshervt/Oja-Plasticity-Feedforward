@@ -54,8 +54,8 @@ class MyModel(nn.Module):
 class Train:
     def __init__(self, args, database='CIFAR10', dim=28):
 
-        np.random.seed(5)
-        torch.manual_seed(5)
+        np.random.seed(args.seed)
+        torch.manual_seed(args.seed)
         in_dim = dim * dim
 
         # -- data settings
@@ -175,6 +175,7 @@ def parse_args():
     args = parser.parse_args()
 
     # -- set training params
+    parser.add_argument('--seed', type=int, default=5, help='Random seed.')
     args.epochs = 1
     args.batch_size = 1
 
