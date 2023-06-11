@@ -52,6 +52,17 @@ def generic_rule(activation, e, params, feedback, vec, fbk, Theta):
 
 class MyOptimizer:
     def __init__(self, update_rule, vec, fbk, Theta):
+        """
+            Initialize the optimizer
+
+        :param update_rule: (function) weight update function,
+        :param vec: (list) vector of plasticity rule indices. It determines which plasticity
+            rule is applied during the parameter update process.
+        :param fbk: (str) the type of feedback matrix used in the model:
+            1) 'sym', which indicates that the feedback matrix is symmetric;
+            2) 'fix', which indicates that the feedback matrix is a fixed random matrix.)
+        :param Theta: meta-parameters
+        """
         self.update_rule = update_rule
         self.vec = vec
         self.fbk = fbk
@@ -80,7 +91,6 @@ class MyOptimizer:
         :param label: target class
         :param activation: vector of activations
         :param Beta: smoothness coefficient for non-linearity
-        :param Theta: meta-parameters
 
         :return:
         """
