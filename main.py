@@ -52,7 +52,7 @@ class MyModel(nn.Module):
 
 
 class Train:
-    def __init__(self, args, Theta, database='CIFAR10', dim=28):
+    def __init__(self, args, database='CIFAR10', dim=28):
 
         np.random.seed(5)
         torch.manual_seed(5)
@@ -87,10 +87,10 @@ class Train:
         self.epochs = args.epochs
 
         # -- optimizer settings
-        self.OptimAdpt = MyOptimizer(generic_rule, args.vec, self.fbk, Theta)
+        self.OptimAdpt = MyOptimizer(generic_rule, args.vec, self.fbk, args.Theta)
         self.loss_func = nn.CrossEntropyLoss()
         self.vec = args.vec
-        self.Theta = Theta
+        self.Theta = args.Theta
 
         # -- logging settings
         self.res_dir = args.res_dir
@@ -182,6 +182,11 @@ def parse_args():
     args.epochs = 1
     args.batch_size = 1
 
+    # -- set plasticity params
+    args.Theta =[0.08 , -0.00   , 0.]  # F_FA
+    # args.Theta =[0.01, 0, -0.0040]  # F_Oja
+    # args.Theta =[0.011  , -0.05   , -0.005]  # F_bio
+
     args.res_dir = f'./results/{args.test_name}/{test_sub_name}/' \
         f'{datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")}_{str(randrange(40))}'
 
@@ -207,13 +212,8 @@ def main():
     # -- load arguments
     args = parse_args()
 
-    # -- set plasticity params
-    Theta =[0.08 , -0.00   , 0.]  # F_FA
-    # Theta =[0.01, 0, -0.0040]  # F_Oja
-    # Theta =[0.011  , -0.05   , -0.005]  # F_bio
-
     # -- train
-    my_train = Train(args, Theta, database='MNIST', dim=28)
+    my_train = Train(args, database='MNIST', dim=28)
     my_train.train()
 
 
