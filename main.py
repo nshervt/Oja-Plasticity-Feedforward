@@ -87,14 +87,14 @@ class Train:
         test_sampler = SubsetRandomSampler(np.random.choice(range(10000), n_test, False))
         self.test_loader = DataLoader(dataset_test, batch_size=n_test, sampler=test_sampler)
 
-        self.fbk = args.fbk
         # -- load model
-        self.model = self.load_model(dim) # todo: .to(self.device)
+        self.model = self.load_model(dim)  # todo: .to(self.device)
 
         # -- training settings
         self.epochs = args.epochs
 
         # -- optimizer settings
+        self.fbk = args.fbk
         self.OptimAdpt = MyOptimizer(generic_rule, args.vec, self.fbk, args.Theta)
         self.loss_func = nn.CrossEntropyLoss()
         self.vec = args.vec
