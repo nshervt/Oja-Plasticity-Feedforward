@@ -87,6 +87,9 @@ class Train:
         test_sampler = SubsetRandomSampler(np.random.choice(range(10000), n_test, False))
         self.test_loader = DataLoader(dataset_test, batch_size=n_test, sampler=test_sampler)
 
+        # todo: #-- processor params
+        # self.device = args.device
+
         # -- load model
         self.model = self.load_model(dim)  # todo: .to(self.device)
 
@@ -117,6 +120,7 @@ class Train:
 
     def reinitialize(self):
 
+        # -- initialize params
         for name, m in self.model.named_modules():
             if isinstance(m, torch.nn.Linear):
                 torch.nn.init.xavier_uniform(m.weight)
@@ -133,6 +137,7 @@ class Train:
         for key, val in self.model.named_parameters():
             val.requires_grad = 'fk' not in key
 
+        # -- clone params
         params = {key: val.clone() for key, val in self.model.named_parameters() if '.' in key}
 
         return params

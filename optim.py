@@ -64,7 +64,7 @@ class MyOptimizer:
 
         :return:
         """
-        # -- error
+        # -- error signal
         feedback = {k: v for k, v in params.items() if 'fk' in k}
         e = [F.softmax(logits) - F.one_hot(label, num_classes=logits.shape[1])]
         for y, i in zip(reversed(activation), reversed(list(feedback))):
