@@ -21,19 +21,8 @@ def generic_rule(activation, e, params, feedback, vec, fbk, Theta):
     :param fbk:
     :return:
     """
-
-    #WM: lr, lrB, drB, t12, t16, t16b = 0.0073, -0.002, 0.003, 0., 0., 0.
-    # lr, lrB, drB, t12, t16, t16b = 0.0119, -0.001, 0.003, 0., 0., 0.
-    # DFA+16: lr, t12, t16, t16b = 0.0085, -0.0, -0.034, -.0340
-    # FA+12: lr, t12, t16, t16b = 0.01, -0.0040, 0., 0.
-
-    # DFA+12: lr, t12, t16, t16b = 0.007, -0.0025, 0., 0.
-    # DFA+16: lr, t12, t16, t16b = 0.0031, -0.0, -0.015, -0.001
-
     # -- weight update
     i = 0
-    dB = []
-    WM = False
     for k, p in params.items():
         if 'fc' in k:
             p.update = - Theta[0] * torch.matmul(e[i + 1].T, activation[i])
@@ -44,33 +33,9 @@ def generic_rule(activation, e, params, feedback, vec, fbk, Theta):
                 p.update -= Theta[2] * (torch.matmul(activation[i + 1].T, activation[i]) -
                                        torch.matmul(torch.matmul(activation[i + 1].T, activation[i + 1]), p))
 
-            if WM:
-                Beta = 10
-                sopl = nn.Softplus(beta=Beta)
-
-                # -- feedback updates
-                delta_1 = torch.randn(activation[i].shape)
-                delta_2 = torch.matmul(delta_1, p.T)
-                if '5' in k:
-                    print(k)
-                    dB.append(F.softmax(torch.matmul(delta_2.T, delta_1), dim=1))
-                else:
-                    dB.append(sopl(torch.matmul(delta_2.T, delta_1)))
-
             params[k] = p + p.update
 
             i += 1
-
-    if WM:
-        i = 0
-        for k, p in params.items():
-            if 'fk' in k:
-                if 'weight' in k:
-                    p.update = - lrB * dB[i]  # add decay rate and try again to meta-learn
-
-                    params[k] = (1 - drB) * p + p.update
-
-                i += 1
 
     if fbk == 'sym':
         # -- feedback update (symmetric)
