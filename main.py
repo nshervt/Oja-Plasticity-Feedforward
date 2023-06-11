@@ -176,17 +176,18 @@ def parse_args():
 
     # -- set training params
     parser.add_argument('--seed', type=int, default=5, help='Random seed.')
-    args.epochs = 1
-    args.batch_size = 1
+    parser.add_argument('--epochs', type=int, default=1, help='Number of training epochs.')
+    parser.add_argument('--batch_size', type=int, default=1, help='Number of data points per training batch.')
 
     # -- set plasticity rules
-    args.fbk = 'fix'
-    args.vec = []
+    parser.add_argument('--fbk', type=str, default='sym',
+                        help='Feedback connection type: 1) sym = Symmetric feedback; 2) fix = Fixed random feedback.')
+    parser.add_argument('--vec', nargs='*', default=[],
+                        help='Index vector specifying the plasticity terms to be used for model training in '
+                             'adaptation.')
 
     # -- set plasticity params
-    args.Theta =[0.08 , -0.00   , 0.]  # F_FA
-    # args.Theta =[0.01, 0, -0.0040]  # F_Oja
-    # args.Theta =[0.011  , -0.05   , -0.005]  # F_bio
+    parser.add_argument('--Theta', nargs='*', default=[], help='Plasticity hyper-parameters.')
 
     # -- set save directory
     args.test_name = 'MNIST'
@@ -202,6 +203,13 @@ def check_args(args):
     # -- create results directory
     if not os.path.exists(args.res_dir):
         os.makedirs(args.res_dir)
+
+    # -- turn thetas into floats
+    args.Theta = [float(item) for item in args.Theta]
+
+    # args.Theta =[0.08 , -0.00   , 0.]  # F_FA
+    # args.Theta =[0.01, 0, -0.0040]  # F_Oja
+    # args.Theta =[0.011  , -0.05   , -0.005]  # F_bio
 
     # -- store settings
     with open(f'{args.res_dir}/args.txt', 'w') as fp:
