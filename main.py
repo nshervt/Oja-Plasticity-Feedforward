@@ -127,7 +127,7 @@ class Train:
             Load classifier model
         """
 
-        model = MyModel(dim=dim, in_channel, out_dim=10)
+        model = MyModel(dim, in_channel, out_dim=10)
         model.add_feedback_pathways()
 
         # -- set param attributes
