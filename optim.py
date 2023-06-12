@@ -26,15 +26,19 @@ def generic_rule(activation, e, params, feedback, vec, fbk, Theta):
     for k, p in params.items():
         if 'fd' in k:
             if 'Linear' in p.classname:
-                p.update = - Theta[0] * torch.matmul(e[i + 1].T, activation[i])
+                p.update = - Theta[0] * torch.matmul(e[i + 1].T, activation[i].view(activation[i].size(0), -1))
             elif 'Conv2d' in p.classname:
                 p.update = - Theta[0] * F.conv2d(activation[i].transpose(0, 1), e[i + 1].transpose(0, 1),
                                                  padding=p.padding).transpose(0, 1)
 
-            if '2' in vec:  # todo: add eHebb for conv layers
+            if '2' in vec:
+                # todo: add eHebb for conv layers
+                # todo: fix activation dim
                 if 'Linear' in p.classname:
                     p.update -= Theta[1] * torch.matmul(e[i + 1].T, e[i])
-            if '9' in vec:  # todo: add Oja for conv layers
+            if '9' in vec:  
+                # todo: add Oja for conv layers
+                # todo: fix activation dim
                 if 'Linear' in p.classname:
                     p.update -= Theta[2] * (torch.matmul(activation[i + 1].T, activation[i]) -
                                            torch.matmul(torch.matmul(activation[i + 1].T, activation[i + 1]), p))
@@ -75,7 +79,7 @@ class MyOptimizer:
         e = [F.softmax(logits) - F.one_hot(label, num_classes=logits.shape[1])]
         for y, B in zip(reversed(activation), reversed(list(feedback.values()))):
             if 'Linear' in B.classname:
-                e.insert(0, torch.matmul(e[0], B) * (1 - torch.exp(-Beta * y)))
+                e.insert(0, torch.matmul(e[0], B) * (1 - torch.exp(-Beta * y.view(y.size(0), -1))))
             elif 'Conv2d' in B.classname:
                 if len(e[0].shape) == 2:
                     dim = int((e[0].shape[1] / B.out_channels) ** 0.5)

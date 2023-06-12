@@ -66,9 +66,9 @@ class MyModel(nn.Module):
         y3 = self.sopl(self.fd3(y2))
         y4 = self.sopl(self.fd4(y3))
         y5 = self.sopl(self.fd5(y4))
-        y6 = self.sopl(self.fd6(y5)).view(x.size(0), -1)
+        y6 = self.sopl(self.fd6(y5))
 
-        y7 = self.sopl(self.fd7(y6))
+        y7 = self.sopl(self.fd7(y6.view(x.size(0), -1)))
         y8 = self.sopl(self.fd8(y7))
 
         return (y0, y1, y2, y3, y4, y5, y6, y7, y8), self.fd9(y8)
