@@ -75,21 +75,21 @@ class MyModel(nn.Module):
 
 
 class Train:
-    def __init__(self, args, database='CIFAR10'):
+    def __init__(self, args):
 
         np.random.seed(args.seed)
         torch.manual_seed(args.seed)
 
         # -- data settings
         transform = transforms.Compose([transforms.Resize((args.dim, args.dim)), transforms.ToTensor()])
-        if database is 'CIFAR10':
+        if args.database is 'CIFAR10':
             in_channel = 3
             dataset_train = datasets.CIFAR10('../../data', train=True, download=False, transform=transform)
             dataset_test = datasets.CIFAR10('../../data', train=False, download=False, transform=transform)
-        elif database is 'FASHIONMNIST':
+        elif args.database is 'FASHIONMNIST':
             dataset_train = datasets.FashionMNIST('../../data', train=True, download=False, transform=transform)
             dataset_test = datasets.FashionMNIST('../../data', train=False, download=False, transform=transform)
-        elif database is 'MNIST':
+        elif args.database is 'MNIST':
             in_channel = 1
             dataset_train = datasets.MNIST('../../data', train=True, download=False, transform=transform)
             dataset_test = datasets.MNIST('../../data', train=False, download=False, transform=transform)
@@ -267,7 +267,7 @@ def main():
     args = parse_args()
 
     # -- train
-    my_train = Train(args, database=args.database, dim=args.dim)
+    my_train = Train(args)
     my_train.train()
 
 
