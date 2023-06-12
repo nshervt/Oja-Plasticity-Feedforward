@@ -31,11 +31,13 @@ def generic_rule(activation, e, params, feedback, vec, fbk, Theta):
                 p.update = - Theta[0] * F.conv2d(activation[i].transpose(0, 1), e[i + 1].transpose(0, 1),
                                                  padding=p.padding).transpose(0, 1)
 
-            if '2' in vec:
-                p.update -= Theta[1] * torch.matmul(e[i + 1].T, e[i])
-            if '9' in vec:
-                p.update -= Theta[2] * (torch.matmul(activation[i + 1].T, activation[i]) -
-                                       torch.matmul(torch.matmul(activation[i + 1].T, activation[i + 1]), p))
+            if '2' in vec:  # todo: add eHebb for conv layers
+                if 'Linear' in p.classname:
+                    p.update -= Theta[1] * torch.matmul(e[i + 1].T, e[i])
+            if '9' in vec:  # todo: add Oja for conv layers
+                if 'Linear' in p.classname:
+                    p.update -= Theta[2] * (torch.matmul(activation[i + 1].T, activation[i]) -
+                                           torch.matmul(torch.matmul(activation[i + 1].T, activation[i + 1]), p))
 
             params[k] = p + p.update
             params[k].__dict__.update({'classname': p.classname, 'padding': p.padding, 'out_channels': p.out_channels})
