@@ -83,7 +83,7 @@ class Train:
         # -- data settings
         transform = transforms.Compose([transforms.Resize((args.dim, args.dim)), transforms.ToTensor()])
         if database is 'CIFAR10':
-            in_dim = 3 * dim * dim
+            in_channel = 3
             dataset_train = datasets.CIFAR10('../../data', train=True, download=False, transform=transform)
             dataset_test = datasets.CIFAR10('../../data', train=False, download=False, transform=transform)
         elif database is 'FASHIONMNIST':
