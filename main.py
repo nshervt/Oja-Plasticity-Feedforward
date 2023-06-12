@@ -96,10 +96,10 @@ class Train:
         else:
             raise ValueError('Unknown database')
 
-        n_test = 100
-        self.train_loader = DataLoader(dataset_train, batch_size=args.batch_size, shuffle=True)
-        test_sampler = SubsetRandomSampler(np.random.choice(range(10000), n_test, False))
-        self.test_loader = DataLoader(dataset_test, batch_size=n_test, sampler=test_sampler)
+        train_sampler = SubsetRandomSampler(np.random.choice(range(50000), args.n_train, False))
+        self.train_loader = DataLoader(dataset_train, batch_size=args.batch_size, sampler=train_sampler, shuffle=True)
+        test_sampler = SubsetRandomSampler(np.random.choice(range(10000), args.n_test, False))
+        self.test_loader = DataLoader(dataset_test, batch_size=args.n_test, sampler=test_sampler)
 
         # todo: #-- processor params
         # self.device = args.device
@@ -202,9 +202,6 @@ class Train:
                 log([loss], f'{self.res_dir}/loss.txt')
                 log([acc], f'{self.res_dir}/acc.txt')
 
-                if bc_idx > 5100:
-                    break
-
         self.plot()
 
 
@@ -216,6 +213,8 @@ def parse_args():
     parser.add_argument('--seed', type=int, default=5, help='Random seed.')
     parser.add_argument('--epochs', type=int, default=1, help='Number of training epochs.')
     parser.add_argument('--batch_size', type=int, default=1, help='Number of data points per training batch.')
+    parser.add_argument('--n_train', type=int, default=5110, help='.')
+    parser.add_argument('--n_test', type=int, default=100, help='.')
     parser.add_argument('--database', type=str, default='CIFAR10', help='Training database.')
     parser.add_argument('--dim', type=int, default=32, help='.')
 
