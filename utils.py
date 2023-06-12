@@ -122,7 +122,7 @@ def stats(test_loader, model, loss_func, res_dir, params, Beta, bc_idx, Theta, v
         cond_no = 0
         log([cond_no], f'{res_dir}/cond_no.txt')
 
-        with torch.no_grad():
+        if False: # fixme: fix for conv2D layers
             """ 
                 Activation stats
 
@@ -352,7 +352,7 @@ def stats(test_loader, model, loss_func, res_dir, params, Beta, bc_idx, Theta, v
 
             log(mod_ratio, f'{res_dir}/mod_ratio.txt')
 
-    return loss, acc, dw
+    return loss, acc, dw_old # fixme: return dw
 
 
 class Plot:
