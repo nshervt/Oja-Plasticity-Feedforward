@@ -97,7 +97,7 @@ class Train:
             raise ValueError('Unknown database')
 
         train_sampler = SubsetRandomSampler(np.random.choice(range(50000), args.n_train, False))
-        self.train_loader = DataLoader(dataset_train, batch_size=args.batch_size, sampler=train_sampler, shuffle=True)
+        self.train_loader = DataLoader(dataset_train, batch_size=args.batch_size, sampler=train_sampler)
         test_sampler = SubsetRandomSampler(np.random.choice(range(10000), args.n_test, False))
         self.test_loader = DataLoader(dataset_test, batch_size=args.n_test, sampler=test_sampler)
 
