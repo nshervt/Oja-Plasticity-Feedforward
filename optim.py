@@ -27,19 +27,24 @@ def generic_rule(activation, e, params, feedback, vec, fbk, Theta):
                                                  padding=p.padding).transpose(0, 1)
 
             if '2' in vec:
-                # todo: add eHebb for conv layers
-                # todo: fix activation dim
                 if 'Linear' in p.classname:
                     p.update -= Theta[1] * torch.matmul(e[i + 1].T, e[i])
-            if '9' in vec:  
-                # todo: add Oja for conv layers
-                # todo: fix activation dim
+                elif 'Conv2d' in p.classname:
+                    pass  # todo: add eHebb for conv layers
+            if '9' in vec:
                 if 'Linear' in p.classname:
                     p.update -= Theta[2] * (torch.matmul(activation[i + 1].T, activation[i]) -
                                            torch.matmul(torch.matmul(activation[i + 1].T, activation[i + 1]), p))
+                elif 'Conv2d' in p.classname:
+                    pass  # todo: add Oja for conv layers
 
             params[k] = p + p.update
-            params[k].__dict__.update({'classname': p.classname, 'padding': p.padding, 'out_channels': p.out_channels})
+            params[k].__dict__.update({'classname': p.classname, 'padding': p.padding, 'out_channels': p.out_channels,
+                                       'pool_setting': p.pool_setting})
+
+            # -- max-pooling pre-pooling post-synaptic activation
+            if p.pool_setting is not None:
+                activation[i + 1] = F.max_pool2d(activation[i + 1], *p.pool_setting)
 
             i += 1
 
@@ -48,7 +53,8 @@ def generic_rule(activation, e, params, feedback, vec, fbk, Theta):
         forward = [k for k, v in params.items() if 'fd' in k and 'weight' in k]
         for (k, B), fd_k in zip(feedback.items(), forward):
             params[k].data = params[fd_k]
-            params[k].__dict__.update({'classname': B.classname, 'padding': B.padding, 'out_channels': B.out_channels})
+            params[k].__dict__.update({'classname': B.classname, 'padding': B.padding, 'out_channels': B.out_channels,
+                                       'pool_setting': B.pool_setting})
 
 
 class MyOptimizer:
@@ -71,6 +77,13 @@ class MyOptimizer:
 
     def error_signal(self, logits, label, activation, feedback, Beta):
 
+        # -- max-pooling pre-pooling activations
+        activation = list(activation)
+        for i, (y, B) in enumerate(zip(activation[1:], feedback.values())):
+            if B.pool_setting is not None:
+                activation[i+1], ind = F.max_pool2d(y, *B.pool_setting, return_indices=True)
+                B.pool_indices = ind
+
         # -- error signal
         e = [F.softmax(logits) - F.one_hot(label, num_classes=logits.shape[1])]
         for y, B in zip(reversed(activation), reversed(list(feedback.values()))):
@@ -81,6 +94,11 @@ class MyOptimizer:
                 if len(e[0].shape) == 2:
                     dim = int((e[0].shape[1] / B.out_channels) ** 0.5)
                     e[0] = e[0].view(-1, B.out_channels, dim, dim)
+
+                # -- max-unpooling post-pooling error signals
+                if B.pool_setting is not None:
+                    e[0] = F.max_unpool2d(e[0], B.pool_indices, *B.pool_setting)
+
                 e.insert(0, F.conv_transpose2d(e[0], B, padding=B.padding) * (1 - torch.exp(-Beta * y)))
 
         return e

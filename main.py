@@ -25,22 +25,22 @@ class MyModel(nn.Module):
 
         self.dim = dim
 
-        # -- prediction params
-        self.fd1 = nn.Conv2d(in_channel, 6, 5, padding=1, bias=False)
-        self.fd2 = nn.Conv2d(6, 6, 5, padding=1, bias=False)
-        self.fd3 = nn.Conv2d(6, 6, 5, padding=1, bias=False)
-
-        self.fd4 = nn.Conv2d(6, 6, 6, padding=1, bias=False)
-        self.fd5 = nn.Conv2d(6, 6, 6, padding=1, bias=False)
-        self.fd6 = nn.Conv2d(6, 6, 6, padding=1, bias=False)
-
-        self.fd7 = nn.Linear(1734, 170, bias=False)  # 1536  # 2400
-        self.fd8 = nn.Linear(170, 100, bias=False)
-        self.fd9 = nn.Linear(100, out_dim, bias=False)
-
         # -- non-linearity
         self.Beta = 10
         self.sopl = nn.Softplus(beta=self.Beta)
+        self.mxp = nn.MaxPool2d(2, stride=2)
+
+        # -- prediction params
+        self.fd1 = nn.Conv2d(in_channel, 6, 3, padding=1, bias=False)
+        self.fd2 = nn.Conv2d(6, 6, 3, padding=1, bias=False)
+        self.fd2.pool_setting = (self.mxp.kernel_size, self.mxp.stride, self.mxp.padding)
+
+        self.fd3 = nn.Conv2d(6, 12, 3, padding=1, bias=False)
+        self.fd4 = nn.Conv2d(12, 12, 3, padding=1, bias=False)
+        self.fd4.pool_setting = (self.mxp.kernel_size, self.mxp.stride, self.mxp.padding)
+
+        self.fd5 = nn.Linear(768, 170, bias=False)
+        self.fd6 = nn.Linear(170, out_dim, bias=False)
 
     def add_feedback_pathways(self):
         """
@@ -59,19 +59,19 @@ class MyModel(nn.Module):
 
     def forward(self, x):
         y0 = x.view(x.size(0), x.size(1), self.dim, self.dim)
-        # y0 = x.view(x.shape[0], -1)
 
+        # -- 3x3 conv 6, SOPL
         y1 = self.sopl(self.fd1(y0))
         y2 = self.sopl(self.fd2(y1))
-        y3 = self.sopl(self.fd3(y2))
+
+        # -- 3x3 conv 12, SOPL
+        y3 = self.sopl(self.fd3(self.mxp(y2)))
         y4 = self.sopl(self.fd4(y3))
-        y5 = self.sopl(self.fd5(y4))
-        y6 = self.sopl(self.fd6(y5))
 
-        y7 = self.sopl(self.fd7(y6.view(x.size(0), -1)))
-        y8 = self.sopl(self.fd8(y7))
+        # -- linear 170, SOPL
+        y5 = self.sopl(self.fd5(self.mxp(y4).view(x.size(0), -1)))
 
-        return (y0, y1, y2, y3, y4, y5, y6, y7, y8), self.fd9(y8)
+        return (y0, y1, y2, y3, y4, y5), self.fd6(y5)
 
 
 class Train:
@@ -137,6 +137,7 @@ class Train:
                 param.requires_grad = 'fk' not in key
                 param.out_channels = mod.__dict__.get('out_channels', None)
                 param.padding = mod.__dict__.get('padding', None)
+                param.pool_setting = mod.__dict__.get('pool_setting', None)
 
         return model
 
@@ -167,7 +168,8 @@ class Train:
             params[key].__dict__.update({
                 'classname': named_parameters[key].classname,
                 'padding': named_parameters[key].padding,
-                'out_channels': named_parameters[key].out_channels})
+                'out_channels': named_parameters[key].out_channels,
+                'pool_setting': named_parameters[key].pool_setting})
 
         return params
 
