@@ -8,29 +8,44 @@ def generic_rule(activation, e, params, feedback, vec, fbk, Theta):
     """
         Plasticity rule
 
-    :param activation:
-    :param e:
-    :param params:
-    :param feedback:
-    :param vec:
-    :param fbk:
-    :return:
+    This function receives the network weights as input and updates them.
+    It's worth noting that the weights provided are a cloned copy of the
+    model's parameters. Additionally, for model evaluation purposes, use
+    :meth:'torch.nn.utils._stateless' to replace the module parameters with
+    the cloned copy.
+
+    :param activation: (list) model activations,
+    :param e: (list) modulatory signals,
+    :param params: (dict) model parameters (weights),
+    :param feedback: (dict) feedback connections,
+    :param Theta: (list) plasticity coefficients,
+    :param vec: (list) vector of plasticity rule indices. It determines which
+        plasticity rule is applied during the parameter update process.
+    :param fbk: (str) the type of feedback matrix used in the model:
+        1) 'sym', which indicates that the feedback matrix is symmetric;
+        2) 'fix', which indicates that the feedback matrix is a fixed random
+            matrix.)
+
+    :return: None.
     """
     # -- weight update
     i = 0
     for k, p in params.items():
         if 'fd' in k:
+            # -- pseudo-gradient update rule
             if 'Linear' in p.classname:
                 p.update = - Theta[0] * torch.matmul(e[i + 1].T, activation[i].view(activation[i].size(0), -1))
             elif 'Conv2d' in p.classname:
                 p.update = - Theta[0] * F.conv2d(activation[i].transpose(0, 1), e[i + 1].transpose(0, 1),
                                                  padding=p.padding).transpose(0, 1)
 
+            # -- eHebb update rule
             if '2' in vec:
                 if 'Linear' in p.classname:
                     p.update -= Theta[1] * torch.matmul(e[i + 1].T, e[i])
                 elif 'Conv2d' in p.classname:
                     pass  # todo: add eHebb for conv layers
+            # -- Oja update rule
             if '9' in vec:
                 if 'Linear' in p.classname:
                     p.update -= Theta[2] * (torch.matmul(activation[i + 1].T, activation[i]) -
@@ -76,7 +91,19 @@ class MyOptimizer:
         self.Theta = Theta
 
     def error_signal(self, logits, label, activation, feedback, Beta):
+        """
+            Error signal
 
+        This function computes the error signal for each layer of the network.
+
+        :param logits: (torch.Tensor) logits,
+        :param label: (torch.Tensor) labels,
+        :param activation: (list) model activations,
+        :param feedback: (dict) feedback connections,
+        :param Beta: (float) non-linearity smoothness parameter.
+
+        :return: e: (list) error signal.
+        """
         # -- max-pooling pre-pooling activations
         activation = list(activation)
         for i, (y, B) in enumerate(zip(activation[1:], feedback.values())):
@@ -113,7 +140,7 @@ class MyOptimizer:
         :param activation: vector of activations
         :param Beta: smoothness coefficient for non-linearity
 
-        :return:
+        :return: None.
         """
         # -- error signal
         feedback = {k: v for k, v in params.items() if 'fk' in k}

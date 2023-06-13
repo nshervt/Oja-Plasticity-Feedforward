@@ -21,6 +21,30 @@ warnings.simplefilter(action='ignore', category=UserWarning)
 
 class MyModel(nn.Module):
     def __init__(self, dim, in_channel, out_dim):
+        """
+            Initialize MyModel object.
+
+        This method creates a neural network model with forward pathways and
+        activation functions. We have followed a naming convention for the
+        module names, which are defined
+        as follows:
+        - 'fd': forward pathway connections,
+        - 'fk': feedback pathway connections (via :meth:`MyModel.add_feedback_pathways`),
+
+        .. note::
+            Pre max-pooling layers should always include :attr:`pool_setting`
+            containing (kernel, stride, padding).
+
+            Example::
+                self.mxp = nn.MaxPool2d(2, stride=2)
+                self.fdx = nn.Conv2d(6, 6, 3, padding=1, bias=False)
+                self.fdx.pool_setting = (self.mxp.kernel_size, self.mxp.stride,
+                                         self.mxp.padding)
+
+        :param dim: (int) Input dimension.
+        :param in_channel: (int) Number of input channels.
+        :param out_dim: (int) Output dimension.
+        """
         super(MyModel, self).__init__()
 
         self.dim = dim
@@ -44,7 +68,7 @@ class MyModel(nn.Module):
 
     def add_feedback_pathways(self):
         """
-        Adds feedback pathways to the model.
+            Add feedback pathways to the model.
 
         This method creates a deep copy of each forward pathway layer and
         adds it to the model as a new feedback pathway layer. Per our naming
@@ -58,6 +82,16 @@ class MyModel(nn.Module):
             setattr(self, f"fk{i + 1}", copy.deepcopy(layer))
 
     def forward(self, x):
+        """
+            Perform forward pass of information.
+
+        The function takes in an input tensor x and performs forward propagation
+        through the network.
+
+        :param x: (torch.Tensor) input images.
+        :return: tuple: a tuple containing the input, activations across network
+            layers, and predicted logits.
+        """
         y0 = x.view(x.size(0), x.size(1), self.dim, self.dim)
 
         # -- 3x3 conv 6, SOPL
@@ -76,7 +110,12 @@ class MyModel(nn.Module):
 
 class Train:
     def __init__(self, args):
+        """
+            Initialize the Train object.
 
+        :param args: (argparse.Namespace) The command-line arguments.
+        """
+        # -- set seeds
         np.random.seed(args.seed)
         torch.manual_seed(args.seed)
 
@@ -125,6 +164,13 @@ class Train:
     def load_model(self, dim, in_channel):
         """
             Load classifier model
+
+        Loads the classifier network and sets the grad computation flags and
+        convolution and pooling attributes for its variables. For module naming
+        conventions see :meth:`MyModel.__init__`.
+
+        :param args: (argparse.Namespace) The command-line arguments.
+        :return: model
         """
         # -- init model
         model = MyModel(dim, in_channel, out_dim=10)
@@ -144,6 +190,10 @@ class Train:
     def reinitialize(self):
         """
             Initialize module parameters.
+
+        Initializes and clones the model parameters, creating a separate copy
+        of the data in new memory. This duplication enables the modification
+        of the parameters using inplace operations
 
         :return: dict: module parameters
         """
@@ -174,6 +224,11 @@ class Train:
         return params
 
     def train(self):
+        """
+            Perform training.
+
+        :return: None
+        """
 
         self.model.train()
 
@@ -211,6 +266,18 @@ class Train:
 
 
 def parse_args():
+    """
+        Parses the input arguments for the meta-learning model.
+
+    The function creates an argument parser with various input parameters for
+    the model. These parameters include processor, data, training, log, and
+    model parameters. After parsing the input arguments, the function sets up
+    the storage and GPU settings and returns the validated input arguments
+    using :func:`check_args`.
+
+    :return: args: (argparse.Namespace) The validated input arguments for the
+    model.
+    """
     desc = "Pytorch implementation of feedback alignment."
     parser = argparse.ArgumentParser(description=desc)
 
@@ -245,7 +312,16 @@ def parse_args():
 
 
 def check_args(args):
+    """
+        Check validity of the input arguments.
 
+    This function checks validity of the input arguments. It also stores the
+    settings by writing them to a file named `args.txt` in the `res_dir`
+    directory specified in the input arguments.
+
+    :param args: (argparse.Namespace) The command-line arguments.
+    :return: args: (argparse.Namespace) The validated input arguments.
+    """
     # -- create results directory
     if not os.path.exists(args.res_dir):
         os.makedirs(args.res_dir)
@@ -274,7 +350,16 @@ def check_args(args):
 
 
 def main():
+    """
+        Main function for training classifier.
 
+    This function serves as the entry point for training the classifier model
+    and performs the following operations:
+    1) Loads and parses command-line arguments,
+    2) Initializes :class:`Train` and trains the model.
+
+    :return: None
+    """
     # -- load arguments
     args = parse_args()
 
