@@ -135,10 +135,8 @@ class Train:
             for param in mod.parameters():
                 param.classname = mod.__class__.__name__
                 param.requires_grad = 'fk' not in key
-                try:
-                    param.padding, param.out_channels = mod.padding, mod.out_channels
-                except AttributeError:
-                    param.padding, param.out_channels = None, None
+                param.out_channels = mod.__dict__.get('out_channels', None)
+                param.padding = mod.__dict__.get('padding', None)
 
         return model
 
