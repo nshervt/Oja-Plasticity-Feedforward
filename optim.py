@@ -6,13 +6,8 @@ from torch.nn import functional as F
 
 def generic_rule(activation, e, params, feedback, vec, fbk, Theta):
     """
-        FashionMNIST F_Oja test:    theta_0, theta_9, theta_2 = 0.005  , -0.00   , 0.0007
-        FashionMNIST F0 test:       theta_0, theta_9, theta_2 = 0.0018 , -0.00   , 0.
-        FashionMNIST F_BP test:     theta_0, theta_9, theta_2 = 0.0119 , -0.00   , 0.
-        MNIST F_bio test:           theta_0, theta_9, theta_2 = 0.011  , -0.05   , -0.005
-        MNIST F_BP test:            theta_0, theta_9, theta_2 = 0.0119 , -0.00   , 0.
-        MNIST F_0 test:             theta_0, theta_9, theta_2 = 0.0029 , -0.00   , 0.
-        MNIST DFA F0 test:          theta_0, theta_9, theta_2 = 0.0021 , -0.00   , 0.
+        Plasticity rule
+
     :param activation:
     :param e:
     :param params:
@@ -48,8 +43,8 @@ def generic_rule(activation, e, params, feedback, vec, fbk, Theta):
 
             i += 1
 
+    # -- enforce symmetric feedbacks
     if fbk == 'sym':
-        # -- feedback update (symmetric)
         forward = [k for k, v in params.items() if 'fd' in k and 'weight' in k]
         for (k, B), fd_k in zip(feedback.items(), forward):
             params[k].data = params[fd_k]
@@ -76,11 +71,13 @@ class MyOptimizer:
 
     def error_signal(self, logits, label, activation, feedback, Beta):
 
+        # -- error signal
         e = [F.softmax(logits) - F.one_hot(label, num_classes=logits.shape[1])]
         for y, B in zip(reversed(activation), reversed(list(feedback.values()))):
             if 'Linear' in B.classname:
                 e.insert(0, torch.matmul(e[0], B) * (1 - torch.exp(-Beta * y.view(y.size(0), -1))))
             elif 'Conv2d' in B.classname:
+                # -- reshape error signal for conv2D->linear transition
                 if len(e[0].shape) == 2:
                     dim = int((e[0].shape[1] / B.out_channels) ** 0.5)
                     e[0] = e[0].view(-1, B.out_channels, dim, dim)
