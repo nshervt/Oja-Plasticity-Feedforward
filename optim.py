@@ -108,8 +108,7 @@ class MyOptimizer:
         activation = list(activation)
         for i, (y, B) in enumerate(zip(activation[1:], feedback.values())):
             if B.pool_setting is not None:
-                activation[i+1], ind = F.max_pool2d(y, *B.pool_setting, return_indices=True)
-                B.pool_indices = ind
+                activation[i+1], B.pool_indices = F.max_pool2d(y, *B.pool_setting, return_indices=True)
 
         # -- error signal
         e = [F.softmax(logits) - F.one_hot(label, num_classes=logits.shape[1])]
