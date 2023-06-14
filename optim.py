@@ -90,7 +90,8 @@ class MyOptimizer:
         self.fbk = fbk
         self.Theta = Theta
 
-    def error_signal(self, logits, label, activation, feedback, Beta):
+    @staticmethod
+    def error_signal(logits, label, activation, feedback, Beta):
         """
             Error signal
 
