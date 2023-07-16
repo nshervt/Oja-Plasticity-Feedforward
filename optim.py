@@ -4,7 +4,7 @@ from torch import nn
 from torch.nn import functional as F
 
 
-def generic_rule(activation, e, params, feedback, vec, fbk, Theta):
+def generic_rule(activation, e, params, feedback, Theta, vec, fbk):
     """
         Plasticity rule
 
@@ -146,4 +146,4 @@ class MyOptimizer:
         e = self.error_signal(logits, label, activation, feedback, Beta)
 
         # -- weight update
-        self.update_rule([*activation, F.softmax(logits, dim=1)], e, params, feedback, self.vec, self.fbk, self.Theta)
+        self.update_rule([*activation, F.softmax(logits, dim=1)], e, params, feedback, self.Theta, self.vec, self.fbk)
