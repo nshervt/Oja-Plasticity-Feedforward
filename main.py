@@ -49,12 +49,12 @@ class MyModel(nn.Module):
 
         self.dim = dim
 
-        # -- non-linearity
+        # -- activation functions
         self.Beta = 10
         self.sopl = nn.Softplus(beta=self.Beta)
         self.mxp = nn.MaxPool2d(2, stride=2)
 
-        # -- prediction params
+        # -- forward pathway
         self.fd1 = nn.Conv2d(in_channel, 6, 3, padding=1, bias=False)
         self.fd2 = nn.Conv2d(6, 6, 3, padding=1, bias=False)
         self.fd2.pool_setting = (self.mxp.kernel_size, self.mxp.stride, self.mxp.padding)
@@ -133,7 +133,7 @@ class Train:
             dataset_train = datasets.MNIST('../../data', train=True, download=False, transform=transform)
             dataset_test = datasets.MNIST('../../data', train=False, download=False, transform=transform)
         else:
-            raise ValueError('Unknown database')
+            raise ValueError(f"Unknown database: {args.database}")
 
         train_sampler = SubsetRandomSampler(np.random.choice(range(50000), args.n_train, False))
         self.train_loader = DataLoader(dataset_train, batch_size=args.batch_size, sampler=train_sampler)
@@ -331,9 +331,11 @@ def check_args(args):
     FashionMNIST F_Oja test:    theta_0, theta_9, theta_2 = 0.005  , -0.00   , 0.0007
     FashionMNIST F0 test:       theta_0, theta_9, theta_2 = 0.0018 , -0.00   , 0.
     FashionMNIST F_BP test:     theta_0, theta_9, theta_2 = 0.0119 , -0.00   , 0.
-    MNIST F_bio test:           theta_0, theta_9, theta_2 = 0.011  , -0.05   , -0.005
     MNIST F_BP test:            theta_0, theta_9, theta_2 = 0.0119 , -0.00   , 0.
     MNIST F_0 test:             theta_0, theta_9, theta_2 = 0.0029 , -0.00   , 0.
+    MNIST F_eHebb test:         theta_0, theta_9, theta_2 = 
+    MNIST F_Oja test:           theta_0, theta_9, theta_2 = 
+    MNIST F_bio test:           theta_0, theta_9, theta_2 = 0.011  , -0.05   , -0.005
     MNIST DFA F0 test:          theta_0, theta_9, theta_2 = 0.0021 , -0.00   , 0.
     """
     args.Theta = [float(item) for item in args.Theta]
