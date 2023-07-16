@@ -206,8 +206,8 @@ class Train:
                 torch.nn.init.xavier_uniform(m.weight)
 
         # -- enforce symmetric feedback initialization when backprop is training
-        n_layers = len([name for name, _ in self.model.named_children() if 'fd' in name])
         if self.fbk == 'sym':
+            n_layers = len([name for name, _ in self.model.named_children() if 'fd' in name])
             for i in range(1, n_layers + 1):
                 getattr(self.model, f'fk{i}').weight.data = getattr(self.model, f'fd{i}').weight.data
 
