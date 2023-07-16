@@ -4,6 +4,9 @@ import numpy as np
 import seaborn as sns
 import matplotlib.pyplot as plt
 
+import matplotlib as mpl
+mpl.rcParams['pdf.fonttype'] = 42
+
 np.random.seed(3)
 
 
@@ -136,11 +139,11 @@ def main():
 
     sns.despine()
     plt.tight_layout()
-    plt.savefig('./online.pdf', bbox_inches='tight')
+    plt.savefig('./online.png', bbox_inches='tight')
     plt.close()
 
     """ Figure S1 """
-    plt.subplots(figsize=(14.1, 4.37))
+    plt.subplots(figsize=(16.7, 4.37))
 
     # -- plot accuracy
     plt.subplot(1, 2, 1)
@@ -149,40 +152,40 @@ def main():
     my_plot.plot_performance('online_DFA', label='DFA', color='g', color_bar=(0, 1, 0, 0.2), edgecolor_bar=(0, 1, 0, 0.2))
     my_plot.plot_performance('online_FA', label='FA', color='b', color_bar=(0, 0, 1, 0.2), edgecolor_bar=(0, 0, 1, 0.2))
 
-    plt.xlabel('Episodes')
+    plt.xlabel('No. training data')
     plt.ylabel('Accuracy')
     plt.yticks([0, .2, .4, .6, .8, 1])
     plt.xlim([-5, 5001])
     plt.ylim([0, 1])
-    plt.legend()
+    plt.legend(loc='lower right')
 
     sns.despine()
     plt.tight_layout()
-    plt.savefig('./online_DFA.pdf', bbox_inches='tight')
+    plt.savefig('./online_DFA.png', bbox_inches='tight')
     plt.close()
 
     """ Figure S4 """
-    plt.subplots(figsize=(14.1, 4.37))
+    plt.subplots(figsize=(16.7, 4.37))
 
     # -- plot accuracy
     plt.subplot(1, 2, 1)
     my_plot.plot_performance('online_FashionMNIST_BP', label='BP', color='k', color_bar=(0, 0, 0, 0.2),
                              edgecolor_bar=(0, 0, 0, 0.2))
-    my_plot.plot_performance('online_FashionMNIST_Oja', label='Oja', color='r', color_bar=(1, 0, 0, 0.2),
+    my_plot.plot_performance('online_FashionMNIST_bio', label='bio', color='r', color_bar=(1, 0, 0, 0.2),
                              edgecolor_bar=(1, 0, 0, 0.2))
     my_plot.plot_performance('online_FashionMNIST_FA', label='FA', color='b', color_bar=(0, 0, 1, 0.2),
                              edgecolor_bar=(0, 0, 1, 0.2))
 
-    plt.xlabel('Episodes')
+    plt.xlabel('No. training data')
     plt.ylabel('Accuracy')
     plt.yticks([0, .2, .4, .6, .8, 1])
     plt.xlim([-5, 5001])
     plt.ylim([0, 1])
-    plt.legend()
+    plt.legend(loc='lower right')
 
     sns.despine()
     plt.tight_layout()
-    plt.savefig('./online_FashionMNIST.pdf', bbox_inches='tight')
+    plt.savefig('./online_FashionMNIST.png', bbox_inches='tight')
     plt.close()
 
     """ Figure S6 """
