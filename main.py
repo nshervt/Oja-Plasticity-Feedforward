@@ -229,7 +229,6 @@ class Train:
 
         :return: None
         """
-
         self.model.train()
 
         # -- initialize

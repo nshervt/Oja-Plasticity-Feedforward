@@ -131,7 +131,6 @@ class MyOptimizer:
         return e
 
     def __call__(self, params, logits, label, activation, Beta):
-
         """
             One step update of the inner-loop (derived formulation).
         :param params: model parameters
