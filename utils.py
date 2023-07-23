@@ -5,7 +5,7 @@ import torch
 import numpy as np
 import matplotlib.pyplot as plt
 import sys
-from torchviz import make_dot
+# from torchviz import make_dot
 from torch.nn import functional as F
 from torch.nn.utils import _stateless
 from sklearn.metrics.pairwise import cosine_similarity
@@ -122,7 +122,7 @@ def stats(test_loader, model, loss_func, res_dir, params, Beta, bc_idx, Theta, v
         cond_no = 0
         log([cond_no], f'{res_dir}/cond_no.txt')
 
-        if False: # fixme: fix for conv2D layers
+        if True: # fixme: fix for conv2D layers
             """ 
                 Activation stats
 
@@ -315,6 +315,39 @@ def stats(test_loader, model, loss_func, res_dir, params, Beta, bc_idx, Theta, v
             # -- compute cosine similarity between the aggregated weight updates based on two different mini-batches
             log([cosine_similarity(b1.view(1, -1), b2.view(1, -1))[0, 0] for b1, b2 in zip(dw_b1, dw_b2)],
                 f'{res_dir}/dw_confusion.txt')
+            """
+            Compare angle between gradian projection into stiefel manifold and Foja
+            dw_Foj: Foja
+            PGrad: BP gradian
+            pstifl: BP projection into stiefel manifold 
+            check when e come from ojas update
+            """
+            # Foja
+            ps_ = [torch.matmul(e_post[:100].T, y_pre[:100]) for y_pre, e_post in zip(y, e[1:])]
+
+            Oj_ = [torch.matmul(y_post[:100].T, y_pre[:100]) -
+                   torch.matmul(torch.matmul(y_post[:100].T, y_post[:100]), w)
+                   for y_pre, y_post, w in zip(y, [*y[1:], F.softmax(logits, dim=1)], W.values())]
+
+            dw_b = []
+            for i, g in enumerate(zip(ps_)):
+                dw_b.append(Theta[0] * g[0])
+                dw_b[i] += Theta[2] * Oj_[i]
+
+            # projection
+            PGrad = [torch.matmul(e_post.T, y_pre) for y_pre, e_post in zip(y, e_sym[1:])]
+
+            ang1, ang2, ang3= [], [], []
+            for pgrad, w, t in zip(PGrad, W.values(), range(0, 100)):
+                #print(t, type(Oj_[t]))
+                A = torch.matmul(w.T, pgrad)
+                pstifl = pgrad - 0.5 * torch.matmul(w, (A + A.T))
+                ang1.append(measure_angle(pstifl.flatten(), pgrad.flatten()))
+                ang2.append(measure_angle(pstifl.flatten(), dw_b[t].flatten()))
+                ang3.append(measure_angle(dw_b[t].flatten(), pgrad.flatten()))
+            log(ang1, f'{res_dir}/ang1.txt')
+            log(ang2, f'{res_dir}/ang2.txt')
+            log(ang3, f'{res_dir}/ang3.txt')
 
             """ 
                 orthonormality
@@ -536,6 +569,10 @@ class Plot:
         # -- distance between updated weights and W0 and their cosine similarity
         self.plot_stats('WtW0_dist', label_func_w, 'Distance between updated weights and W0')
         self.plot_stats('WtW0_cosim', label_func_w, 'Cosine similarity between updated weights and W0')
+        # plot projection angles
+        self.plot_stats('ang1', label_func_w, 'ang1')
+        self.plot_stats('ang2', label_func_w, 'ang2')
+        self.plot_stats('ang3', label_func_w, 'ang3')
 
         # -- distributions
         for i in range(5, 5006, 5000):

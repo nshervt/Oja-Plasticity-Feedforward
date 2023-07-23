@@ -52,19 +52,13 @@ class MyModel(nn.Module):
         # -- activation functions
         self.Beta = 10
         self.sopl = nn.Softplus(beta=self.Beta)
-        self.mxp = nn.MaxPool2d(2, stride=2)
 
         # -- forward pathway
-        self.fd1 = nn.Conv2d(in_channel, 6, 3, padding=1, bias=False)
-        self.fd2 = nn.Conv2d(6, 6, 3, padding=1, bias=False)
-        self.fd2.pool_setting = (self.mxp.kernel_size, self.mxp.stride, self.mxp.padding)
-
-        self.fd3 = nn.Conv2d(6, 12, 3, padding=1, bias=False)
-        self.fd4 = nn.Conv2d(12, 12, 3, padding=1, bias=False)
-        self.fd4.pool_setting = (self.mxp.kernel_size, self.mxp.stride, self.mxp.padding)
-
-        self.fd5 = nn.Linear(768, 170, bias=False)
-        self.fd6 = nn.Linear(170, out_dim, bias=False)
+        self.fd1 = nn.Linear(in_channel * dim * dim, 170, bias=False)
+        self.fd2 = nn.Linear(170, 130, bias=False)
+        self.fd3 = nn.Linear(130, 100, bias=False)
+        self.fd4 = nn.Linear(100, 70, bias=False)
+        self.fd5 = nn.Linear(70, out_dim, bias=False)
 
     def add_feedback_pathways(self):
         """
@@ -92,20 +86,14 @@ class MyModel(nn.Module):
         :return: tuple: a tuple containing the input, activations across network
             layers, and predicted logits.
         """
-        y0 = x.view(x.size(0), x.size(1), self.dim, self.dim)
+        y0 = x.view(x.shape[0], -1)
 
-        # -- 3x3 conv 6, SOPL
         y1 = self.sopl(self.fd1(y0))
         y2 = self.sopl(self.fd2(y1))
-
-        # -- 3x3 conv 12, SOPL
-        y3 = self.sopl(self.fd3(self.mxp(y2)))
+        y3 = self.sopl(self.fd3(y2))
         y4 = self.sopl(self.fd4(y3))
 
-        # -- linear 170, SOPL
-        y5 = self.sopl(self.fd5(self.mxp(y4).view(x.size(0), -1)))
-
-        return (y0, y1, y2, y3, y4, y5), self.fd6(y5)
+        return (y0, y1, y2, y3, y4), self.fd5(y4)
 
 
 class Train:
@@ -121,14 +109,14 @@ class Train:
 
         # -- data settings
         transform = transforms.Compose([transforms.Resize((args.dim, args.dim)), transforms.ToTensor()])
-        if args.database is 'CIFAR10':
+        if args.database == 'CIFAR10':
             in_channel = 3
             dataset_train = datasets.CIFAR10('../../data', train=True, download=False, transform=transform)
             dataset_test = datasets.CIFAR10('../../data', train=False, download=False, transform=transform)
-        elif args.database is 'FASHIONMNIST':
+        elif args.database == 'FASHIONMNIST':
             dataset_train = datasets.FashionMNIST('../../data', train=True, download=False, transform=transform)
             dataset_test = datasets.FashionMNIST('../../data', train=False, download=False, transform=transform)
-        elif args.database is 'MNIST':
+        elif args.database == 'MNIST':
             in_channel = 1
             dataset_train = datasets.MNIST('../../data', train=True, download=False, transform=transform)
             dataset_test = datasets.MNIST('../../data', train=False, download=False, transform=transform)
