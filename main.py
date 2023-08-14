@@ -189,8 +189,10 @@ class Train:
         # -- initialize params
         for name, m in self.model.named_modules():
             if isinstance(m, torch.nn.Linear):
+                # torch.nn.init.orthogonal_(m.weight)
                 torch.nn.init.xavier_uniform(m.weight)
             elif isinstance(m, torch.nn.Conv2d):
+                # torch.nn.init.orthogonal_(m.weight)
                 torch.nn.init.xavier_uniform(m.weight)
 
         # -- enforce symmetric feedback initialization when backprop is training
