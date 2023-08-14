@@ -598,9 +598,11 @@ if __name__ == '__main__':
 
     tests = []
 
-    tests.append('MNIST/2023-05-28_11-46-12_18')
-    tests.append('MNIST/2023-05-28_11-46-25_16')
-    tests.append('MNIST/2023-05-28_11-46-35_37')
+    # tests.append('Stiefel/2023-08-07_17-57-01_39')
+    # tests.append('Stiefel/2023-08-07_17-57-07_7')
+    tests.append('Stiefel/2023-08-07_18-29-01_2')
+
+
 
     for test_dir in tests:
         main(f'{res_dir}/{test_dir}')

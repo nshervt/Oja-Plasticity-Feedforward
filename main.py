@@ -290,7 +290,7 @@ def parse_args():
     args = parser.parse_args()
 
     # -- set save directory
-    args.test_name = 'MNIST'
+    args.test_name = 'Stiefel'
     test_sub_name = ''
     args.res_dir = f'./results/{args.test_name}/{test_sub_name}/' \
         f'{datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")}_{str(randrange(40))}'
