@@ -103,57 +103,41 @@ def stats(test_loader, model, loss_func, res_dir, params, Beta, bc_idx, Theta, v
         # -- loss
         loss = loss_func(logits, label.ravel())
 
-        """ 
-           compute Hessian
-
-        *** *** *** *** 
         """
-        # for param in [v for k, v in params.items() if 'fd4' in k]:
-        #     Hessian = []
-        #     grad = torch.autograd.grad(loss, param, retain_graph=True, create_graph=True, allow_unused=True)[0].reshape(-1)
-        #     n_params = grad.shape[0]
-        #     for j in range(n_params):
-        #         hess = torch.autograd.grad(grad[j], param, retain_graph=True, allow_unused=True)[0].reshape(-1)
-        #         Hessian.append(hess)
-        #
-        #     Hessian = torch.stack(Hessian)
-        #     cond_no = torch.linalg.cond(Hessian).item()
-        #     # print(Hessian.shape, cond_no)
-        cond_no = 0
-        log([cond_no], f'{res_dir}/cond_no.txt')
+            project w on stiefel manifold
+            
+        Projects w on stiefel manifold and computes the new activations and logits.
+        """
+        # -- project w on stiefel manifold using SVD. Note: This is for BP only.
+        params_proj = {k: torch.svd(v.clone())[2].T for k, v in params.items()}
 
-        if True: # fixme: fix for conv2D layers
-            """ 
-                Activation stats
+        # -- predict
+        y_proj, logits_proj = _stateless.functional_call(model, params_proj, x)
 
-            Computes and stores the activation distribution statistics, including 
-            the mean, variance, skewness, and kurtosis. Additionally, it calculates 
-            the mean standard deviation and mean norm over the mini-batch. Moreover, 
-            it saves activations at iterations 5 and 5005.
+        # -- compute distance ||w - w_proj||
+        log([torch.linalg.norm(w - w_proj) for (k, w), (_, w_proj) in zip(params.items(), params_proj.items())
+             if 'fd' in k], f'{res_dir}/w_dist.txt')
+
+        # -- compute ||w_proj w_proj.T-I||
+        orth_err = []
+        for k, w in params_proj.items():
+            if 'fd' in k:
+                orth_err.append((torch.matmul(w, w.T) - torch.eye(w.shape[0])).norm())
+        log(orth_err, f'{res_dir}/orth_err_proj.txt')
+
+        with torch.no_grad():
             """
-            log([y_.mean().item() for y_ in [*y, F.softmax(logits, dim=1)]], f'{res_dir}/y_mean.txt')
-            log([torch.var(y_) for y_ in [*y, F.softmax(logits, dim=1)]], f'{res_dir}/y_var.txt')
-            log([skew(y_, axis=None) for y_ in [*y, F.softmax(logits, dim=1)]], f'{res_dir}/y_skew.txt')
-            log([kurtosis(y_, axis=None) for y_ in [*y, F.softmax(logits, dim=1)]], f'{res_dir}/y_kurt.txt')
-            log([y_.norm(dim=1).mean().item() for y_ in [*y, F.softmax(logits, dim=1)]], f'{res_dir}/y_norm.txt')
-            log([y_.std(dim=1).mean().item() for y_ in [*y, F.softmax(logits, dim=1)]], f'{res_dir}/y_std.txt')
-
-            if bc_idx % 5000 == 5:
-                for y_ in [*y, F.softmax(logits, dim=1)]:
-                    log(y_, f'{res_dir}/y_{bc_idx}.txt')
-
-            """ 
                 Modulatory signal stats
-                
-            Computes and stores statistics of the modulatory signal (errors) 
-            distribution, such as mean, variance, skewness, and kurtosis. It also 
-            calculates the mean over standard deviation and the mean of the norm over 
-            the mini-batch. Additionally, it saves error signals at iterations 5 and 
+
+            Computes and stores statistics of the modulatory signal (errors)
+            distribution, such as mean, variance, skewness, and kurtosis. It also
+            calculates the mean over standard deviation and the mean of the norm over
+            the mini-batch. Additionally, it saves error signals at iterations 5 and
             5005.
 
-            Furthermore, it computes the angle between the modulatory signal (error) 
-            in the test and its corresponding backproped counterpart. Moreover, it 
-            calculates the ratio between the norm of the error and its backproped 
+            Furthermore, it computes the angle between the modulatory signal (error)
+            in the test and its corresponding backproped counterpart. Moreover, it
+            calculates the ratio between the norm of the error and its backproped
             analog.
             """
             # -- compute modulatory signals
@@ -161,17 +145,6 @@ def stats(test_loader, model, loss_func, res_dir, params, Beta, bc_idx, Theta, v
             e = [F.softmax(logits) - F.one_hot(label, num_classes=logits.shape[1])]
             for y_, i in zip(reversed(y), reversed(list(feedback))):
                 e.insert(0, torch.matmul(e[0], feedback[i]) * (1 - torch.exp(-Beta * y_)))
-
-            log([e_.mean().item() for e_ in e], f'{res_dir}/e_mean.txt')
-            log([torch.var(e_) for e_ in e], f'{res_dir}/e_var.txt')
-            log([skew(e_, axis=None) for e_ in e], f'{res_dir}/e_skew.txt')
-            log([kurtosis(e_, axis=None) for e_ in e], f'{res_dir}/e_kurt.txt')
-            log([e_.norm(dim=1).mean().item() for e_ in e], f'{res_dir}/e_norm.txt')
-            log([e_.std(dim=1).mean().item() for e_ in e], f'{res_dir}/e_std.txt')
-
-            if bc_idx % 5000 == 5:
-                for e_ in e:
-                    log(e_, f'{res_dir}/e_{bc_idx}.txt')
 
             # -- compute backprop modulatory signals
             e_sym = [e[-1]]
@@ -181,211 +154,158 @@ def stats(test_loader, model, loss_func, res_dir, params, Beta, bc_idx, Theta, v
 
             log([measure_angle(e_FA.mean(dim=0), e_BP.mean(dim=0)) for e_FA, e_BP in zip(e, e_sym)],
                 f'{res_dir}/e_ang.txt')
-            log([e_FA.norm(dim=1).mean().item() / e_BP.norm(dim=1).mean().item() for e_FA, e_BP in zip(e, e_sym)],
-                f'{res_dir}/e_ratio.txt')
 
-            """ 
-                Weight stats
+            # -- Compute Modulatory Signal for projected weights
+            feedback_proj = {k: v for k, v in params_proj.items() if 'fk' in k}
+            e_proj = [F.softmax(logits_proj) - F.one_hot(label, num_classes=logits_proj.shape[1])]
+            for y_, i in zip(reversed(y_proj), reversed(list(feedback_proj))):
+                e_proj.insert(0, torch.matmul(e_proj[0], feedback_proj[i]) * (1 - torch.exp(-Beta * y_)))
 
-            Computes and stores the weight distribution statistics, including the 
-            mean, variance, skewness, and kurtosis. Additionally, it calculates 
-            the mean standard deviation and mean norm over the mini-batch. Moreover, 
-            it saves weight matrices at iterations 5 and 5005.
             """
-            log([v.mean().item() for k, v in W.items()], f'{res_dir}/w_mean.txt')
-            log([torch.var(v) for k, v in W.items()], f'{res_dir}/w_var.txt')
-            log([skew(v, axis=None) for k, v in W.items()], f'{res_dir}/w_skew.txt')
-            log([kurtosis(v, axis=None) for k, v in W.items()], f'{res_dir}/w_kurt.txt')
-            log([torch.linalg.norm(v) for k, v in W.items()], f'{res_dir}/w_norm.txt')
-            log([torch.std(v) for k, v in W.items()], f'{res_dir}/w_std.txt')
-
-            """ 
                 Weight update stats
-                
-            Computes the mean, variance, standard deviation, and norm of the 
+
+            Computes the mean, variance, standard deviation, and norm of the
             pseudo-gradient update term.
-            
+
             Then, we look at the statistics of the weight updates. We compute the
             weight updates for all layers based on the plasticity rule and log
             the mean, standard deviation, and variance of the weight updates to
-            files.        
+            files.
             """
-            # -- compute pseudo-gradient term
+            # -- compute and store pseudo-gradient term
             pseudo_grad = [torch.matmul(e_post.T, y_pre) for y_pre, e_post in zip(y, e[1:])]
+            log([abs(Theta[0]) * torch.linalg.norm(g) for g in pseudo_grad], f'{res_dir}/pseudo_norm.txt')
 
-            log([torch.mean(g) for g in pseudo_grad], f'{res_dir}/pseudo_mean.txt')
-            log([torch.var(g) for g in pseudo_grad], f'{res_dir}/pseudo_var.txt')
-            log([torch.linalg.norm(g) for g in pseudo_grad], f'{res_dir}/pseudo_norm.txt')
-            log([torch.std(g) for g in pseudo_grad], f'{res_dir}/pseudo_std.txt')
-
-            if bc_idx % 5000 == 5:
-                for g in pseudo_grad:
-                    log(g, f'{res_dir}/pseudo_{bc_idx}.txt')
-
-            # -- compute eHebb term
-            if '2' in vec:
-                eHebb = [torch.matmul(e_post.T, e_pre) for e_pre, e_post in zip(e[:-1], e[1:])]
-
-                log([torch.mean(eHebb_) for eHebb_ in eHebb], f'{res_dir}/eHebb_mean.txt')
-                log([torch.var(eHebb_) for eHebb_ in eHebb], f'{res_dir}/eHebb_var.txt')
-                log([torch.linalg.norm(eHebb_) for eHebb_ in eHebb], f'{res_dir}/eHebb_norm.txt')
-                log([torch.std(eHebb_) for eHebb_ in eHebb], f'{res_dir}/eHebb_std.txt')
-
-            # -- compute Oja's Subspace term
+            # -- compute and store Oja's Subspace term
             if '9' in vec:
                 Oja = [torch.matmul(y_post.T, y_pre) - torch.matmul(torch.matmul(y_post.T, y_post), w)
                        for y_pre, y_post, w in zip(y, [*y[1:], F.softmax(logits, dim=1)], W.values())]
+                log([abs(Theta[2]) * torch.linalg.norm(Oja_) for Oja_ in Oja], f'{res_dir}/Oja_norm.txt')
 
-                log([torch.mean(Oja_) for Oja_ in Oja], f'{res_dir}/Oja_mean.txt')
-                log([torch.var(Oja_) for Oja_ in Oja], f'{res_dir}/Oja_var.txt')
-                log([torch.linalg.norm(Oja_) for Oja_ in Oja], f'{res_dir}/Oja_norm.txt')
-                log([torch.std(Oja_) for Oja_ in Oja], f'{res_dir}/Oja_std.txt')
-
-            # -- compute aggregated update term
+            # -- compute and store aggregated update term
             dw = []
             for i, g in enumerate(pseudo_grad):
-                dw.append(Theta[0] * g)
-                if '2' in vec:
-                    dw[i] += Theta[1] * eHebb[i]
+                dw.append(-Theta[0] * g)
                 if '9' in vec:
-                    dw[i] += Theta[2] * Oja[i]
-
-            log([torch.mean(dw_) for dw_ in dw], f'{res_dir}/dw_mean.txt')
-            log([torch.var(dw_) for dw_ in dw], f'{res_dir}/dw_var.txt')
+                    dw[i] -= Theta[2] * Oja[i]
             log([torch.linalg.norm(dw_) for dw_ in dw], f'{res_dir}/dw_norm.txt')
-            log([torch.std(dw_) for dw_ in dw], f'{res_dir}/dw_std.txt')
 
-            # -- compute cosine similarity between two consecutive weight updates
-            log([cosine_similarity(v1.view(1, -1), v2.view(1, -1))[0, 0] for v1, v2 in zip(dw, dw_old)],
-                f'{res_dir}/dWtdWt1_cosim.txt')
+            # -- compute angle between pseudo-gradient and Oja's Subspace term
+            log([measure_angle(-Theta[0] * v1.flatten(), -Theta[2] * v2.flatten()) for v1, v2 in zip(pseudo_grad, Oja)],
+                f'{res_dir}/pseudo_Oja_angle.txt')
 
-            # -- compute cosine similarity between updated weights and W0 and their distance
-            log([cosine_similarity(wt.view(1, -1), w0.view(1, -1))[0, 0] for wt, w0 in zip([w for w in W.values()], W0)],
-                f'{res_dir}/WtW0_cosim.txt')
-            log([torch.linalg.norm(wt - w0) for wt, w0 in zip([w for w in W.values()], W0)], f'{res_dir}/WtW0_dist.txt')
+            # -- compute angle between pseudo-gradient and the overall update term
+            log([measure_angle(-Theta[0] * v1.flatten(), v2.flatten()) for v1, v2 in zip(pseudo_grad, dw)],
+                f'{res_dir}/pseudo_dw_angle.txt')
+
+            # -- compute angle between Oja's Subspace term and the overall update term
+            log([measure_angle(-Theta[2] * v1.flatten(), v2.flatten()) for v1, v2 in zip(Oja, dw)],
+                f'{res_dir}/Oja_dw_angle.txt')
 
             """
-                Update confusion
+                Compute projected update terms
                 
-            We measure the weight update confusion by computing the cosine similarity
-            between the weight updates computed by two different mini-batches. 
+            Computes the projected update terms on the tangent space of the Stiefel 
+            manifold for all layers. Then, we compute the angle between the projected
+            update terms and the original term.
             """
-            # -- compute pseudo-gradient
-            ps1 = [torch.matmul(e_post[:50].T, y_pre[:50]) for y_pre, e_post in zip(y, e[1:])]
-            ps2 = [torch.matmul(e_post[50:].T, y_pre[50:]) for y_pre, e_post in zip(y, e[1:])]
+            pseudo_proj, Oja_proj, dw_proj = [], [], []
+            for i, (pseudo_grad_, w) in enumerate(zip(pseudo_grad, W.values())):
+                # -- project pseudo-gradient on the tangent space of the Stiefel manifold
+                A = torch.matmul(w.T, -Theta[0] * pseudo_grad_)
+                pseudo_proj.append(-Theta[0] * pseudo_grad_ - torch.matmul(w, 0.5 * (A + A.T)))
 
-            # -- compute cosine similarity between weight gradients based on two different mini-batches
-            log([cosine_similarity(b1.view(1, -1), b2.view(1, -1))[0, 0] for b1, b2 in zip(ps1, ps2)],
-                f'{res_dir}/pseudo_confusion.txt')
-
-            # -- compute eHebb term
-            if '2' in vec:
-                eH1 = [torch.matmul(e_post[:50].T, e_pre[:50]) for e_pre, e_post in zip(e[:-1], e[1:])]
-                eH2 = [torch.matmul(e_post[50:].T, e_pre[50:]) for e_pre, e_post in zip(e[:-1], e[1:])]
-
-                # -- compute cosine similarity between eHebb direction based on two different mini-batches
-                log([cosine_similarity(b1.view(1, -1), b2.view(1, -1))[0, 0] for b1, b2 in zip(eH1, eH2)],
-                    f'{res_dir}/eHebb_confusion.txt')
-
-            # -- compute Oja's Subspace rule
-            if '9' in vec:
-                Oj1 = [torch.matmul(y_post[:50].T, y_pre[:50]) -
-                       torch.matmul(torch.matmul(y_post[:50].T, y_post[:50]), w)
-                       for y_pre, y_post, w in zip(y, [*y[1:], F.softmax(logits, dim=1)], W.values())]
-                Oj2 = [torch.matmul(y_post[50:].T, y_pre[50:]) -
-                       torch.matmul(torch.matmul(y_post[50:].T, y_post[50:]), w)
-                       for y_pre, y_post, w in zip(y, [*y[1:], F.softmax(logits, dim=1)], W.values())]
-
-                # -- compute cosine similarity between Oja direction based on two different mini-batches
-                log([cosine_similarity(b1.view(1, -1), b2.view(1, -1))[0, 0] for b1, b2 in zip(Oj1, Oj2)],
-                    f'{res_dir}/Oja_confusion.txt')
-
-            # -- compute aggregated update term
-            dw_b1, dw_b2 = [], []
-            for i, g in enumerate(zip(ps1, ps2)):
-                dw_b1.append(Theta[0] * g[0])
-                dw_b2.append(Theta[0] * g[1])
-                if '2' in vec:
-                    dw_b1[i] += Theta[1] * eH1[i]
-                    dw_b2[i] += Theta[1] * eH2[i]
+                # -- project Oja on the tangent space of the Stiefel manifold
                 if '9' in vec:
-                    dw_b1[i] += Theta[2] * Oj1[i]
-                    dw_b2[i] += Theta[2] * Oj2[i]
+                    A = torch.matmul(w.T, -Theta[2] * Oja[i])
+                    Oja_proj.append(-Theta[2] * Oja[i] - torch.matmul(w, 0.5 * (A + A.T)))
 
-            # -- compute cosine similarity between the aggregated weight updates based on two different mini-batches
-            log([cosine_similarity(b1.view(1, -1), b2.view(1, -1))[0, 0] for b1, b2 in zip(dw_b1, dw_b2)],
-                f'{res_dir}/dw_confusion.txt')
+                # -- project aggregated update on the tangent space of the Stiefel manifold
+                A = torch.matmul(w.T, dw[i])
+                dw_proj.append(dw[i] - torch.matmul(w, 0.5 * (A + A.T)))
+
+            # -- compute angle between update rules and their projected term
+            log([measure_angle(v1.flatten(), -Theta[0] * v2.flatten()) for v1, v2 in zip(pseudo_proj, pseudo_grad)],
+                f'{res_dir}/pseudo_proj_angle.txt')
+            log([measure_angle(v1.flatten(), -Theta[2] * v2.flatten()) for v1, v2 in zip(Oja_proj, Oja)],
+                f'{res_dir}/Oja_proj_angle.txt')
+            log([measure_angle(v1.flatten(), v2.flatten()) for v1, v2 in zip(dw_proj, dw)],
+                f'{res_dir}/dw_proj_angle.txt')
+
+            # -- compute angle between projected terms
+            log([measure_angle(v1.flatten(), v2.flatten()) for v1, v2 in zip(Oja_proj, dw_proj)],
+                f'{res_dir}/Oja_dw_proj_angle.txt')
+            log([measure_angle(v1.flatten(), v2.flatten()) for v1, v2 in zip(pseudo_proj, dw_proj)],
+                f'{res_dir}/pseudo_dw_proj_angle.txt')
+            log([measure_angle(v1.flatten(), v2.flatten()) for v1, v2 in zip(pseudo_proj, Oja_proj)],
+                f'{res_dir}/pseudo_Oja_proj_angle.txt')
+
+            # -- compute norm of the projected terms
+            log([torch.linalg.norm(v) for v in pseudo_proj], f'{res_dir}/pseudo_grad_proj_norm.txt')
+            log([torch.linalg.norm(v) for v in Oja_proj], f'{res_dir}/Oja_proj_norm.txt')
+            log([torch.linalg.norm(v) for v in dw_proj], f'{res_dir}/dw_proj_norm.txt')
+
+            # -- compute the angle between F_Oja and pseudo_proj
+            log([measure_angle(v1.flatten(), v2.flatten()) for v1, v2 in zip(dw, pseudo_proj)],
+                f'{res_dir}/Riemann_grad_F_Oja_angle.txt')
+
             """
-            Compare angle between gradian projection into stiefel manifold and Foja
-            dw_Foj: Foja
-            PGrad: BP gradian
-            pstifl: BP projection into stiefel manifold 
-            check when e come from ojas update
+                Compute projected update terms at W_proj
+
+            Computes the projected update terms on the tangent space of the Stiefel 
+            manifold computed using W_proj for all layers. Then, we compute the angle 
+            between the projected update terms and the original term.
             """
-            # Foja
-            ps_ = [torch.matmul(e_post[:100].T, y_pre[:100]) for y_pre, e_post in zip(y, e[1:])]
+            # -- compute pseudo-gradient at W_proj
+            pseudo_grad_W_proj = [torch.matmul(e_post.T, y_pre) for y_pre, e_post in zip(y_proj, e_proj[1:])]
 
-            Oj_ = [torch.matmul(y_post[:100].T, y_pre[:100]) -
-                   torch.matmul(torch.matmul(y_post[:100].T, y_post[:100]), w)
-                   for y_pre, y_post, w in zip(y, [*y[1:], F.softmax(logits, dim=1)], W.values())]
+            pseudo_proj_W_proj, Oja_proj_W_proj, dw_proj_W_proj = [], [], []
+            for i, (pseudo_grad_, w) in enumerate(zip(pseudo_grad_W_proj, params_proj.values())):
+                # -- project pseudo-gradient computed at W_proj on the tangent space of the Stiefel manifold at W_proj
+                A = torch.matmul(w.T, - pseudo_grad_)
+                pseudo_proj_W_proj.append(- pseudo_grad_ - torch.matmul(w, 0.5 * (A + A.T)))
 
-            dw_b = []
-            for i, g in enumerate(zip(ps_)):
-                dw_b.append(Theta[0] * g[0])
-                dw_b[i] += Theta[2] * Oj_[i]
+                # -- project Oja on the tangent space of the Stiefel manifold at W_proj
+                if '9' in vec:
+                    A = torch.matmul(w.T, -Theta[2] * Oja[i])
+                    Oja_proj_W_proj.append(-Theta[2] * Oja[i] - torch.matmul(w, 0.5 * (A + A.T)))
 
-            # projection
-            PGrad = [torch.matmul(e_post.T, y_pre) for y_pre, e_post in zip(y, e_sym[1:])]
+                # -- project aggregated update on the tangent space of the Stiefel manifold at W_proj
+                A = torch.matmul(w.T, dw[i])
+                dw_proj_W_proj.append(dw[i] - torch.matmul(w, 0.5 * (A + A.T)))
 
-            ang1, ang2, ang3= [], [], []
-            for pgrad, w, t in zip(PGrad, W.values(), range(0, 100)):
-                #print(t, type(Oj_[t]))
-                A = torch.matmul(w.T, pgrad)
-                pstifl = pgrad - 0.5 * torch.matmul(w, (A + A.T))
-                ang1.append(measure_angle(pstifl.flatten(), pgrad.flatten()))
-                ang2.append(measure_angle(pstifl.flatten(), dw_b[t].flatten()))
-                ang3.append(measure_angle(dw_b[t].flatten(), pgrad.flatten()))
-            log(ang1, f'{res_dir}/ang1.txt')
-            log(ang2, f'{res_dir}/ang2.txt')
-            log(ang3, f'{res_dir}/ang3.txt')
+            # -- compute angle between update rules and their projected term
+            log([measure_angle(v1.flatten(), -Theta[0] * v2.flatten()) for v1, v2 in zip(pseudo_proj_W_proj, pseudo_grad)],
+                f'{res_dir}/pseudo_proj_W_proj_angle.txt')
+            log([measure_angle(v1.flatten(), -Theta[2] * v2.flatten()) for v1, v2 in zip(Oja_proj_W_proj, Oja)],
+                f'{res_dir}/Oja_proj_W_proj_angle.txt')
+            log([measure_angle(v1.flatten(), v2.flatten()) for v1, v2 in zip(dw_proj_W_proj, dw)],
+                f'{res_dir}/dw_proj_W_proj_angle.txt')
+
+            # -- compute the angle between F_Oja and Riemannian gradient at W_proj
+            log([measure_angle(v1.flatten(), v2.flatten()) for v1, v2 in zip(dw, pseudo_proj_W_proj)],
+                f'{res_dir}/Riemann_grad_F_Oja_W_proj_angle.txt')
+
+            """
+                orthonormality error 
+                
+            Measure the orthonormality error ||wwT-I|| for the weight matrices of all
+            layers.
+            """
+            orth_err = []
+            for w in W.values():
+                orth_err.append((torch.matmul(w, w.T) - torch.eye(w.shape[0])).norm())
+            log(orth_err, f'{res_dir}/orth_err.txt')
 
             """ 
-                orthonormality
+                Oja's error
                 
-            Compute orthonormality error for the weight matrices.
+            Measure deviation from the stable solution of the Oja's rule.
             """
             log([(y[i] - torch.matmul(torch.matmul(y[i], w.T), w)).norm(dim=1).mean() ** 2
                  for i, w in enumerate(W.values())], f'{res_dir}/ort.txt')
 
-            """ 
-                compute ||B||/||W|| for all layers
-            
-            Navid: The ratio between the norm of the feedback connections and the norm 
-            of the feedforward connections is computed for all layers and logged to a 
-            file. I found that when using the feedback alignment (F_FA), this ratio is 
-            very close to 1 for all layers, which means that there are no signs of 
-            vanishing gradients.
-
-            Keeping it for further studies.
-            """
-            norm_ratio = []
-            W = (v for k, v in params.items() if 'fd' in k)  # fixme: change to fd later
-            B = (v for k, v in params.items() if 'fk' in k)
-            for w, b in zip(W, B):
-                norm_ratio.append(torch.linalg.norm(b).item() / torch.linalg.norm(w).item())
-            log(norm_ratio, f'{res_dir}/norm_ratio.txt')
-
-            # -- compute ratio e_BP/e_FA
-            mod_ratio = []
-            for i in range(len(norm_ratio)):
-                product = 1
-                for j in range(i, len(norm_ratio)):
-                    product *= norm_ratio[j]
-                mod_ratio.append(product)
-
-            log(mod_ratio, f'{res_dir}/mod_ratio.txt')
-
-    return loss, acc, dw_old # fixme: return dw
+    return loss, acc, dw_old  # fixme: return dw
 
 
 class Plot:
@@ -530,62 +450,57 @@ class Plot:
         self.loss()
         self.accuracy()
 
-        for stat in ['mean', 'var', 'skew', 'kurt', 'norm', 'std']:
-            # -- activation stats
-            label_func = lambda x: r'$y_{}$'.format(x)
-            self.plot_stats(f'y_{stat}', label_func, f'{stat} of activations')
+        # label_func = lambda x: r'$y_{}$'.format(x)
+        # label_func_e = lambda x: r'$e_{}$'.format(x)
 
-            # -- weight stats
-            label_func_w = lambda x: r'$w_{{{},{}}}$'.format(x, x+1)
-            self.plot_stats(f'w_{stat}', label_func_w, f'{stat} of weights')
+        # -- Plot orthonormality and Oja's error
+        label_func_w = lambda x: r'$w_{{{},{}}}$'.format(x, x + 1)
+        self.plot_stats('ort', label_func_w, f'Orthonormality error of weight matrices', ylim=[0, 100])
+        self.plot_stats('orth_err', label_func_w, 'orth_err', ylim=[0, 15])
+        self.plot_stats('orth_err_proj', label_func_w, 'orth_err_proj', ylim=[0, 15])
+        self.plot_stats('w_dist', label_func_w, 'w_dist', ylim=[0, 15])
 
-            # -- error stats
-            label_func_e = lambda x: r'$e_{}$'.format(x)
-            self.plot_stats(f'e_{stat}', label_func_e, f'{stat} of error signals')
+        # -- Plot norm of update rules Oja's Subspace term
+        self.plot_stats('Oja_norm', label_func_w, 'Oja_norm')
+        self.plot_stats('pseudo_norm', label_func_w, 'pseudo_norm')
+        self.plot_stats('dw_norm', label_func_w, 'dw_norm')
 
-        for stat in ['ang', 'ratio']:
-            self.plot_stats(f'e_{stat}', label_func_e, f'{stat} of error signals and backprop analogs')
+        # -- Plot angle between update rules
+        self.plot_stats('pseudo_Oja_angle', label_func_w, 'pseudo_Oja_angle', ylim=[0, 110])
+        self.plot_stats('pseudo_dw_angle', label_func_w, 'pseudo_dw_angle', ylim=[0, 110])
+        self.plot_stats('Oja_dw_angle', label_func_w, 'Oja_dw_angle', ylim=[0, 110])
 
-        for stat in ['mean', 'var', 'norm', 'std', 'confusion']:
-            # -- weight update stats and confusion
-            self.plot_stats(f'dw_{stat}', label_func_w, f'{stat} of aggregated update term')
-            self.plot_stats(f'pseudo_{stat}', label_func_w, f'{stat} of pseudo-grad update term')
-            for rule in ['eHebb', 'Oja']:
-                try:
-                    self.plot_stats(f'{rule}_{stat}', label_func_w, f'{stat} of {rule} update term')
-                except:
-                    pass
+        # -- Plot angle between update rules and their projections
+        self.plot_stats('pseudo_proj_angle', label_func_w, 'pseudo_proj_angle', ylim=[0, 110])
+        self.plot_stats('Oja_proj_angle', label_func_w, 'Oja_proj_angle', ylim=[0, 110])
+        self.plot_stats('dw_proj_angle', label_func_w, 'dw_proj_angle', ylim=[0, 110])
 
-        # -- orthonormality
-        self.plot_stats('ort', label_func_w, f'Orthonormality error of weight matrices')
+        # -- Plot angle between projections
+        self.plot_stats('Oja_dw_proj_angle', label_func_w, 'Oja_dw_proj_angle', ylim=[0, 110])
+        self.plot_stats('pseudo_dw_proj_angle', label_func_w, 'pseudo_dw_proj_angle', ylim=[0, 110])
+        self.plot_stats('pseudo_Oja_proj_angle', label_func_w, 'pseudo_Oja_proj_angle', ylim=[0, 110])
 
-        # -- ratios
-        self.plot_stats('mod_ratio', label_func_e, r'Ratio $\|e_{FA}\|/\|e_{BP}\|$')
-        self.plot_stats('norm_ratio', label_func_w, r'Ratio $\|B\|/\|W\|$')
+        # -- Plot norm of the projected terms
+        self.plot_stats('pseudo_grad_proj_norm', label_func_w, 'pseudo_grad_proj_norm')
+        self.plot_stats('Oja_proj_norm', label_func_w, 'Oja_proj_norm')
+        self.plot_stats('dw_proj_norm', label_func_w, 'dw_proj_norm')
 
-        # -- cosine similarity b/w two consecutive weight updates
-        self.plot_stats('dWtdWt1_cosim', label_func_w, 'Cosine similarity b/w two consecutive weight updates')
+        # -- Plot angle between F_Oja and Riemannian gradient
+        self.plot_stats('Riemann_grad_F_Oja_angle', label_func_w, r'angle between $F^{Oja}$ and Riemannian gradient',
+                        ylim=[0, 110])
 
-        # -- distance between updated weights and W0 and their cosine similarity
-        self.plot_stats('WtW0_dist', label_func_w, 'Distance between updated weights and W0')
-        self.plot_stats('WtW0_cosim', label_func_w, 'Cosine similarity between updated weights and W0')
-        # plot projection angles
-        self.plot_stats('ang1', label_func_w, 'ang1')
-        self.plot_stats('ang2', label_func_w, 'ang2')
-        self.plot_stats('ang3', label_func_w, 'ang3')
+        # -- compute the angle between F_Oja and pseudo_proj
+        self.plot_stats('Riemann_grad_F_Oja_angle', label_func_w, 'Riemann_grad_F_Oja_angle', ylim=[0, 110])
 
-        # -- distributions
-        for i in range(5, 5006, 5000):
-            # activations y
-            label_func = lambda x, y: r'${}_{}$'.format(x, y)
-            self.plot_dist('y', i, 'activations', [-1e-2, 2e-1], label_func)
+        # -- compute angle between update rules and their projected term at W_proj
+        self.plot_stats('pseudo_proj_W_proj_angle', label_func_w, 'pseudo_proj_W_proj_angle', ylim=[0, 110])
+        self.plot_stats('Oja_proj_W_proj_angle', label_func_w, 'Oja_proj_W_proj_angle', ylim=[0, 110])
+        self.plot_stats('dw_proj_W_proj_angle', label_func_w, 'dw_proj_W_proj_angle', ylim=[0, 110])
 
-            # backward gradients e = dL/dz
-            self.plot_dist('e', i, 'error', [-1e-1, 1e-1], label_func)
+        # -- compute the angle between F_Oja and Riemannian gradient at W_proj
+        self.plot_stats('Riemann_grad_F_Oja_W_proj_angle', label_func_w, 'Riemann_grad_F_Oja_W_proj_angle',
+                        ylim=[0, 110])
 
-            # weight gradients dL/dw
-            label_func = lambda x, y: r'${}_{{{},{}}}$'.format(x, y, y+1)
-            self.plot_dist('pseudo', i, 'pseudo-gradient', [-2e-1, 2e-1], label_func)
 
 
 def main(res_dir):
