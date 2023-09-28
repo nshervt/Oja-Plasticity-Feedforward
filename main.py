@@ -54,11 +54,16 @@ class MyModel(nn.Module):
         self.sopl = nn.Softplus(beta=self.Beta)
 
         # -- forward pathway
-        self.fd1 = nn.Linear(in_channel * dim * dim, 170, bias=False)
-        self.fd2 = nn.Linear(170, 130, bias=False)
-        self.fd3 = nn.Linear(130, 100, bias=False)
-        self.fd4 = nn.Linear(100, 70, bias=False)
-        self.fd5 = nn.Linear(70, out_dim, bias=False)
+        self.fd1 = nn.Linear(in_channel * dim * dim, 100, bias=False)
+        self.fd2 = nn.Linear(100, 90, bias=False)
+        self.fd3 = nn.Linear(90, 80, bias=False)
+        self.fd4 = nn.Linear(80, 70, bias=False)
+        self.fd5 = nn.Linear(70, 60, bias=False)
+        self.fd6 = nn.Linear(60, 50, bias=False)
+        self.fd7 = nn.Linear(50, 40, bias=False)
+        self.fd8 = nn.Linear(40, 30, bias=False)
+        self.fd9 = nn.Linear(30, 20, bias=False)
+        self.fd10 = nn.Linear(20, out_dim, bias=False)
 
     def add_feedback_pathways(self):
         """
@@ -92,8 +97,13 @@ class MyModel(nn.Module):
         y2 = self.sopl(self.fd2(y1))
         y3 = self.sopl(self.fd3(y2))
         y4 = self.sopl(self.fd4(y3))
+        y5 = self.sopl(self.fd5(y4))
+        y6 = self.sopl(self.fd6(y5))
+        y7 = self.sopl(self.fd7(y6))
+        y8 = self.sopl(self.fd8(y7))
+        y9 = self.sopl(self.fd9(y8))
 
-        return (y0, y1, y2, y3, y4), self.fd5(y4)
+        return (y0, y1, y2, y3, y4, y5, y6, y7, y8, y9), self.fd10(y9)
 
 
 class Train:
@@ -292,7 +302,7 @@ def parse_args():
     args = parser.parse_args()
 
     # -- set save directory
-    args.test_name = 'Stiefel'
+    args.test_name = 'Singular_value'
     test_sub_name = ''
     args.res_dir = f'./results/{args.test_name}/{test_sub_name}/' \
         f'{datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")}_{str(randrange(40))}'

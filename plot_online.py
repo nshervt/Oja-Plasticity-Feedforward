@@ -24,11 +24,13 @@ class Plot:
             path = os.path.join(self.res_dir, test_dir, folder)
 
             if idx == 0:
-                acc = [np.nan_to_num(np.loadtxt(os.path.join(path, 'acc_meta.txt')))]
-                ang = [np.nan_to_num(np.loadtxt(os.path.join(path, 'e_ang_meta.txt')))]
+                acc = [np.nan_to_num(np.loadtxt(os.path.join(path, 'acc.txt')))]
+                ort = [np.nan_to_num(np.loadtxt(os.path.join(path, 'ort.txt')))]
+                orth_err = [np.nan_to_num(np.loadtxt(os.path.join(path, 'orth_err.txt')))]
             else:
-                acc.append(np.nan_to_num(np.loadtxt(os.path.join(path, 'acc_meta.txt'))))
-                ang.append(np.nan_to_num(np.loadtxt(os.path.join(path, 'e_ang_meta.txt'))))
+                acc.append(np.nan_to_num(np.loadtxt(os.path.join(path, 'acc.txt'))))
+                ort.append(np.nan_to_num(np.loadtxt(os.path.join(path, 'ort.txt'))))
+                orth_err.append(np.nan_to_num(np.loadtxt(os.path.join(path, 'orth_err.txt'))))
 
             if verbose:
                 burn_in = 100
@@ -41,7 +43,7 @@ class Plot:
                 np.savetxt(os.path.join(self.data_dir, 'data_tab_{}_ang.csv'.format(folder)), ang[-1][burn_in:, :-1], delimiter=',',
                            header='alpha_0, alpha_1, alpha_2', fmt='%s', comments='')
 
-        return np.array(acc), np.array(ang)
+        return np.array(acc), np.array(ort), np.array(orth_err)
 
     def get_quants(self, res, n_boot=500):
 
@@ -66,7 +68,7 @@ class Plot:
     def plot_performance(self, test_dir, label=None, color=None, color_bar=None, edgecolor_bar=None, save=True):
 
         # -- load data
-        prf, _ = self.load_data(test_dir)
+        prf, _, _ = self.load_data(test_dir)
 
         # -- get quantiles
         quants = self.get_quants(prf)
@@ -101,6 +103,50 @@ class Plot:
             np.savetxt(os.path.join(self.data_dir, 'data_fig_{}_ang.csv'.format(test_dir)), quants[1, :, range(1, ang.shape[2]-1)].T, delimiter=',',
                        header=labels, fmt='%s', comments='')
 
+    def plot_ort(self, test_dir, save=True):
+
+        # -- load data
+        _, ort, _ = self.load_data(test_dir)
+
+        # -- get quantiles
+        quants = self.get_quants(ort)
+
+        # -- plot
+        colors = sns.color_palette('muted')
+        labels = ''
+        for i in range(0, ort.shape[2]-1):
+            plt.plot(range(ort.shape[1]), quants[1, :, i], color=colors[i-1], label= r'$W_{{{},{}}}$'.format(i, i + 1))  # todo: plot mean instead
+            labels += r'$w_{{{},{}}}$'.format(i, i + 1)
+
+        # plt.plot(range(ort.shape[1]), 90*np.ones(ort.shape[1]), color='lightgray', linestyle='dashed')
+
+        # -- store data
+        if save:
+            np.savetxt(os.path.join(self.data_dir, 'data_fig_{}_ang.csv'.format(test_dir)), quants[1, :, range(1, ort.shape[2]-1)].T, delimiter=',',
+                       header=labels, fmt='%s', comments='')
+
+    def plot_orth_error(self, test_dir, save=True):
+
+        # -- load data
+        _, _, orth_error = self.load_data(test_dir)
+
+        # -- get quantiles
+        quants = self.get_quants(orth_error)
+
+        # -- plot
+        colors = sns.color_palette('muted')
+        labels = ''
+        for i in range(0, orth_error.shape[2]-1):
+            plt.plot(range(orth_error.shape[1]), quants[1, :, i], color=colors[i-1], label= r'$W_{{{},{}}}$'.format(i, i + 1))  # todo: plot mean instead
+            labels += r'$w_{{{},{}}}$'.format(i, i + 1)
+
+        # plt.plot(range(ort.shape[1]), 90*np.ones(ort.shape[1]), color='lightgray', linestyle='dashed')
+
+        # -- store data
+        if save:
+            np.savetxt(os.path.join(self.data_dir, 'data_fig_{}_ang.csv'.format(test_dir)), quants[1, :, range(1, orth_error.shape[2]-1)].T, delimiter=',',
+                       header=labels, fmt='%s', comments='')
+
 
 def main():
     # -- plot setting
@@ -109,109 +155,108 @@ def main():
 
     my_plot = Plot('./results')
 
-    """ Figure 1"""
-    plt.subplots(figsize=(14.1, 4.37))
+    """ plt accuracy """
+    plt.subplots(figsize=(16.7, 4.37))
 
     # -- plot accuracy
     plt.subplot(1, 2, 1)
-    my_plot.plot_performance('online_BP', label='BP', color='k', color_bar=(0, 0, 0, 0.2), edgecolor_bar=(0, 0, 0, 0.2))
-    my_plot.plot_performance('online_bio', label='bio', color='r', color_bar=(1, 0, 0, 0.2), edgecolor_bar=(1, 0, 0, 0.2))
-    my_plot.plot_performance('online_FA', label='FA', color='b', color_bar=(0, 0, 1, 0.2), edgecolor_bar=(0, 0, 1, 0.2))
+    my_plot.plot_performance('sec_vanish_grad_BP', label='BP', color='k', color_bar=(0, 0, 0, 0.2),
+                             edgecolor_bar=(0, 0, 0, 0.2))
+    # my_plot.plot_performance('online_FashionMNIST_bio', label='bio', color='r', color_bar=(1, 0, 0, 0.2),
+    #                          edgecolor_bar=(1, 0, 0, 0.2))
+    my_plot.plot_performance('sec_vanish_grad_BP_Oja', label='BP+Oja', color='b', color_bar=(0, 0, 1, 0.2),
+                             edgecolor_bar=(0, 0, 1, 0.2))
 
-    plt.xlabel('Episodes')
+    plt.xlabel('No. training data')
     plt.ylabel('Accuracy')
-    plt.title(r'$\mathbf{a}$', x=-.22, fontsize=21)
     plt.yticks([0, .2, .4, .6, .8, 1])
     plt.xlim([-5, 5001])
     plt.ylim([0, 1])
-    plt.legend()
+    plt.legend(loc='lower right')
+
+    sns.despine()
+    plt.tight_layout()
+    plt.savefig('./online_vanish_grad_BP_Oja.png', bbox_inches='tight')
+    plt.close()
+
+    quit()
+    """ plt orthonormality """
+    plt.subplots(figsize=(13.4, 4.37))
 
     # -- plot alignment
-    plt.subplot(1, 2, 2)
-    my_plot.plot_angle('online_FA')
-
-    plt.xlabel('Episodes')
-    plt.ylabel('Angle')
-    plt.title(r'$\mathbf{b}$', x=-.22, fontsize=21)
-    plt.xlim([-5, 5001])
-    plt.ylim([0, 110])
-    plt.legend()
-
-    sns.despine()
-    plt.tight_layout()
-    plt.savefig('./online.png', bbox_inches='tight')
-    plt.close()
-
-    """ Figure S1 """
-    plt.subplots(figsize=(16.7, 4.37))
-
-    # -- plot accuracy
     plt.subplot(1, 2, 1)
-    my_plot.plot_performance('online_BP', label='BP', color='k', color_bar=(0, 0, 0, 0.2), edgecolor_bar=(0, 0, 0, 0.2))
-    my_plot.plot_performance('online_bio', label='bio', color='r', color_bar=(1, 0, 0, 0.2), edgecolor_bar=(1, 0, 0, 0.2))
-    my_plot.plot_performance('online_DFA', label='DFA', color='g', color_bar=(0, 1, 0, 0.2), edgecolor_bar=(0, 1, 0, 0.2))
-    my_plot.plot_performance('online_FA', label='FA', color='b', color_bar=(0, 0, 1, 0.2), edgecolor_bar=(0, 0, 1, 0.2))
+    my_plot.plot_ort('Draft_Sec1_FA')
 
     plt.xlabel('No. training data')
-    plt.ylabel('Accuracy')
-    plt.yticks([0, .2, .4, .6, .8, 1])
+    plt.ylabel('Orthonormality error')
+    # plt.title(r'$\mathbf{b}$', x=-.22, fontsize=21)
     plt.xlim([-5, 5001])
-    plt.ylim([0, 1])
+    plt.ylim([-5, 2100])
     plt.legend(loc='lower right')
 
     sns.despine()
     plt.tight_layout()
-    plt.savefig('./online_DFA.png', bbox_inches='tight')
+    plt.savefig('./online_FA_ort.png', bbox_inches='tight')
     plt.close()
 
-    """ Figure S4 """
-    plt.subplots(figsize=(16.7, 4.37))
+    """ plt update """
+    plt.subplots(figsize=(13.4, 4.37))
 
-    # -- plot accuracy
+    # -- plot alignment
     plt.subplot(1, 2, 1)
-    my_plot.plot_performance('online_FashionMNIST_BP', label='BP', color='k', color_bar=(0, 0, 0, 0.2),
-                             edgecolor_bar=(0, 0, 0, 0.2))
-    my_plot.plot_performance('online_FashionMNIST_bio', label='bio', color='r', color_bar=(1, 0, 0, 0.2),
-                             edgecolor_bar=(1, 0, 0, 0.2))
-    my_plot.plot_performance('online_FashionMNIST_FA', label='FA', color='b', color_bar=(0, 0, 1, 0.2),
-                             edgecolor_bar=(0, 0, 1, 0.2))
+    my_plot.plot_ort('Draft_Sec1_FA_Oja')
 
     plt.xlabel('No. training data')
-    plt.ylabel('Accuracy')
-    plt.yticks([0, .2, .4, .6, .8, 1])
+    plt.ylabel('Orthonormality error')
+    # plt.title(r'$\mathbf{b}$', x=-.22, fontsize=21)
     plt.xlim([-5, 5001])
-    plt.ylim([0, 1])
+    plt.ylim([-5, 2100])
     plt.legend(loc='lower right')
 
     sns.despine()
     plt.tight_layout()
-    plt.savefig('./online_FashionMNIST.png', bbox_inches='tight')
+    plt.savefig('./online_FA_Oja_ort.png', bbox_inches='tight')
     plt.close()
 
-    """ Figure S6 """
-    plt.subplots(figsize=(14.1, 4.37))
+    """ plt update """
+    plt.subplots(figsize=(13.4, 4.37))
 
-    # -- plot accuracy
+    # -- plot alignment
     plt.subplot(1, 2, 1)
-    my_plot.plot_performance('online_normXavB_bio', label='bio', color='r', color_bar=(1, 0, 0, 0.2),
-                             edgecolor_bar=(1, 0, 0, 0.2))
-    my_plot.plot_performance('online_normXavB_FA', label='FA', color='b', color_bar=(0, 0, 1, 0.2),
-                             edgecolor_bar=(0, 0, 1, 0.2))
+    my_plot.plot_orth_error('Draft_Sec1_FA')
 
-    plt.xlabel('Episodes')
-    plt.ylabel('Accuracy')
-    plt.yticks([0, .2, .4, .6, .8, 1])
-    plt.xlim([-5, 5001])
-    plt.ylim([0, 1])
-    plt.legend()
+    plt.xlabel('No. training data')
+    plt.ylabel('Distance from Stiefel')
+    # plt.title(r'$\mathbf{b}$', x=-.22, fontsize=21)
+    plt.xlim([-20, 5001])
+    plt.ylim([-1, 15])
+    plt.legend(loc='lower right')
 
     sns.despine()
     plt.tight_layout()
-    plt.savefig('./online_normXavB.pdf', bbox_inches='tight')
+    plt.savefig('./online_FA_orth_err.png', bbox_inches='tight')
     plt.close()
 
-    """ Table 1 """
-    _, ang = my_plot.load_data('meta_eHebb_angles', verbose=True)
+    """ plt update """
+    plt.subplots(figsize=(13.4, 4.37))
+
+    # -- plot alignment
+    plt.subplot(1, 2, 1)
+    my_plot.plot_orth_error('Draft_Sec1_FA_Oja')
+
+    plt.xlabel('No. training data')
+    plt.ylabel('Distance from Stiefel')
+    # plt.title(r'$\mathbf{b}$', x=-.22, fontsize=21)
+    plt.xlim([-20, 5001])
+    plt.ylim([-1, 15])
+    plt.legend(loc='lower right')
+
+    sns.despine()
+    plt.tight_layout()
+    plt.savefig('./online_FA_Oja_orth_err.png', bbox_inches='tight')
+    plt.close()
+
+    quit()
 
 
 if __name__ == '__main__':
