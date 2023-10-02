@@ -128,8 +128,8 @@ class Train:
             dataset_test = datasets.FashionMNIST('../../data', train=False, download=False, transform=transform)
         elif args.database == 'MNIST':
             in_channel = 1
-            dataset_train = datasets.MNIST('../../data', train=True, download=False, transform=transform)
-            dataset_test = datasets.MNIST('../../data', train=False, download=False, transform=transform)
+            dataset_train = datasets.MNIST('../MetaPlasticity/data', train=True, download=False, transform=transform)
+            dataset_test = datasets.MNIST('../MetaPlasticity/data', train=False, download=False, transform=transform)
         else:
             raise ValueError(f"Unknown database: {args.database}")
 
@@ -258,7 +258,7 @@ class Train:
 
                 print(f'Iteration {bc_idx}: loss = {loss}, acc = {acc} ')
 
-                log([loss], f'{self.res_dir}/loss.txt')
+                log([loss.detach().numpy()], f'{self.res_dir}/loss.txt')
                 log([acc], f'{self.res_dir}/acc.txt')
 
         self.plot()

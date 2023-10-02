@@ -8,7 +8,7 @@ import sys
 # from torchviz import make_dot
 from torch.nn import functional as F
 from torch.nn.utils import _stateless
-from sklearn.metrics.pairwise import cosine_similarity
+# from sklearn.metrics.pairwise import cosine_similarity
 from scipy.stats import kurtosis, skew
 from contextlib import contextmanager
 
@@ -152,41 +152,71 @@ def stats(test_loader, model, loss_func, res_dir, params, Beta, bc_idx, Theta, v
             # calculates the ratio between the norm of the error and its backproped
             # analog.
             # """
-            # # -- compute modulatory signals
-            # feedback = {k: v for k, v in params.items() if 'fk' in k}
-            # e = [F.softmax(logits) - F.one_hot(label, num_classes=logits.shape[1])]
-            # for y_, i in zip(reversed(y), reversed(list(feedback))):
-            #     e.insert(0, torch.matmul(e[0], feedback[i]) * (1 - torch.exp(-Beta * y_)))
+            # -- compute modulatory signals
+            feedback = {k: v for k, v in params.items() if 'fk' in k}
+            e = [F.softmax(logits) - F.one_hot(label, num_classes=logits.shape[1])]
+            for y_, i in zip(reversed(y), reversed(list(feedback))):
+                e.insert(0, torch.matmul(e[0], feedback[i]) * (1 - torch.exp(-Beta * y_)))
             #
             # # -- compute backprop modulatory signals
             # e_sym = [e[-1]]
             W = {k: v for k, v in params.items() if 'fd' in k}
             # todo: compute SVDs
-            sigma_4 = 1
-            sigma_1_vec, sigma_2_vec, sigma_3_vec, sigma_4_vec = [], [], [], []
-            for y_, i in zip(reversed(y), reversed(list(W))):
+            # sigma_4 = 1
+            # sigma_1_vec, sigma_2_vec, sigma_3_vec, sigma_4_vec = [], [], [], []
+            # sv_W_var, sv_W_mean, sv_dSig_var, sv_dSig_mean = [], [], [], []
+            # sv_J_max, sv_J_mean, sv_J_var = [], [], []
+            # for y_, i in zip(reversed(y), reversed(list(W))):
+            #     if torch.cuda.is_available():
+            #         device = 'cuda'
+            #     else:
+            #         device = 'cpu'
 
-                # Spectral norm of the nonlinear operator gradient (Mean of maximum singular values over 100 test data)
-                A = torch.diag_embed((1 - torch.exp(-Beta * y_)))
-                sigma_1 = torch.mean(torch.max(torch.linalg.svdvals(A), dim=1).values)
-                sigma_1_vec.append(sigma_1)
+            #     # Spectral norm of the nonlinear operator gradient (Mean of maximum singular values over 100 test data)
+            #     SV_dSig = torch.linalg.svdvals(torch.diag_embed((1 - torch.exp(-Beta * y_.to(device)))))
+            #     sigma_1 = torch.mean(torch.max(SV_dSig, dim=1).values).to('cpu')
+            #     sigma_1_vec.append(sigma_1.item())
 
-                # -- Spectral norm of the linear operator
-                sigma_2 = torch.max(torch.linalg.svdvals(W[i]))
-                sigma_2_vec.append(sigma_2)
+            #     sv_dSig_var.append(torch.var(SV_dSig).item())
+            #     sv_dSig_mean.append(torch.mean(SV_dSig).item())
 
-                # -- Bound for spectral norm of Jacobian
-                sigma_3 = sigma_1 * sigma_2
-                sigma_3_vec.append(sigma_3)
+            #     # -- Spectral norm of the linear operator
+            #     SV_W = torch.linalg.svdvals(W[i].to(device))
+            #     sigma_2 = torch.max(SV_W).to('cpu')
+            #     sigma_2_vec.append(sigma_2.item())
 
-                # -- Bound for spectral norm of gradient
-                sigma_4 *= sigma_3
-                sigma_4_vec.append(sigma_4)
+            #     sv_W_var.append(torch.var(SV_W).item())
+            #     sv_W_mean.append(torch.mean(SV_W).item())
 
-            log(sigma_1_vec, f'{res_dir}/sigma_1_vec.txt')
-            log(sigma_2_vec, f'{res_dir}/sigma_2_vec.txt')
-            log(sigma_3_vec, f'{res_dir}/sigma_3_vec.txt')
-            log(sigma_4_vec, f'{res_dir}/sigma_4_vec.txt')
+            #     # -- Jacobian SV
+            #     Jacobian = torch.matmul(torch.diag_embed(1 - torch.exp(-Beta * y_)), W[i].T)
+            #     SV_J = torch.linalg.svdvals(Jacobian.to(device))
+
+            #     sv_J_max.append(torch.mean(torch.max(SV_J, dim=1).values).item())
+            #     sv_J_mean.append(torch.mean(SV_J).item())
+            #     sv_J_var.append(torch.var(SV_J).item())
+
+            #     # -- Bound for spectral norm of Jacobian
+            #     sigma_3 = sigma_1 * sigma_2
+            #     sigma_3_vec.append(sigma_3.item())
+
+            #     # -- Bound for spectral norm of gradient
+            #     sigma_4 *= sigma_3
+            #     sigma_4_vec.append(sigma_4.item())
+
+            # log(sigma_1_vec, f'{res_dir}/sigma_1_vec.txt')
+            # log(sigma_2_vec, f'{res_dir}/sigma_2_vec.txt')
+            # log(sigma_3_vec, f'{res_dir}/sigma_3_vec.txt')
+            # log(sigma_4_vec, f'{res_dir}/sigma_4_vec.txt')
+            # log(sv_W_var, f'{res_dir}/sv_W_var.txt')
+            # log(sv_W_mean, f'{res_dir}/sv_W_mean.txt')
+
+            # log(sv_dSig_var, f'{res_dir}/sv_dSig_var.txt')
+            # log(sv_dSig_mean, f'{res_dir}/sv_dSig_mean.txt')
+
+            # log(sv_J_max, f'{res_dir}/sv_J_max.txt')
+            # log(sv_J_mean, f'{res_dir}/sv_J_mean.txt')
+            # log(sv_J_var, f'{res_dir}/sv_J_var.txt')
 
             # for y_, i in zip(reversed(y), reversed(list(W))):
             #     e_sym.insert(0, torch.matmul(e_sym[0], W[i]) * (1 - torch.exp(-Beta * y_)))
@@ -200,27 +230,32 @@ def stats(test_loader, model, loss_func, res_dir, params, Beta, bc_idx, Theta, v
             # for y_, i in zip(reversed(y_proj), reversed(list(feedback_proj))):
             #     e_proj.insert(0, torch.matmul(e_proj[0], feedback_proj[i]) * (1 - torch.exp(-Beta * y_)))
             #
-            # """
-            #     Weight update stats
-            #
-            # Computes the mean, variance, standard deviation, and norm of the
-            # pseudo-gradient update term.
-            #
-            # Then, we look at the statistics of the weight updates. We compute the
-            # weight updates for all layers based on the plasticity rule and log
-            # the mean, standard deviation, and variance of the weight updates to
-            # files.
-            # """
-            # # -- compute and store pseudo-gradient term
-            # pseudo_grad = [torch.matmul(e_post.T, y_pre) for y_pre, e_post in zip(y, e[1:])]
+            """
+                Weight update stats
+            
+            Computes the mean, variance, standard deviation, and norm of the
+            pseudo-gradient update term.
+            
+            Then, we look at the statistics of the weight updates. We compute the
+            weight updates for all layers based on the plasticity rule and log
+            the mean, standard deviation, and variance of the weight updates to
+            files.
+            """
+            if torch.cuda.is_available():
+                device = 'cuda'
+            else:
+                device = 'cpu'
+
+            # -- compute and store pseudo-gradient term
+            pseudo_grad = [torch.matmul(e_post.T, y_pre) for y_pre, e_post in zip(y, e[1:])]
             # log([abs(Theta[0]) * torch.linalg.norm(g) for g in pseudo_grad], f'{res_dir}/pseudo_norm.txt')
-            #
-            # # -- compute and store Oja's Subspace term
-            # if '9' in vec:
-            #     Oja = [torch.matmul(y_post.T, y_pre) - torch.matmul(torch.matmul(y_post.T, y_post), w)
-            #            for y_pre, y_post, w in zip(y, [*y[1:], F.softmax(logits, dim=1)], W.values())]
-            #     log([abs(Theta[2]) * torch.linalg.norm(Oja_) for Oja_ in Oja], f'{res_dir}/Oja_norm.txt')
-            #
+            
+            # -- compute and store Oja's Subspace term
+            if '9' in vec:
+                Oja = [torch.matmul(y_post.T, y_pre) - torch.matmul(torch.matmul(y_post.T, y_post), w)
+                       for y_pre, y_post, w in zip(y, [*y[1:], F.softmax(logits, dim=1)], W.values())]
+                # log([abs(Theta[2]) * torch.linalg.norm(Oja_) for Oja_ in Oja], f'{res_dir}/Oja_norm.txt')
+            
             # # -- compute the angle between the Oja's rule and the line connecting W to W_proj
             # ww_proj_oja_angle = []
             # for w, w_proj, oja_ in zip(params.values(), params_proj.values(), Oja):
@@ -229,12 +264,32 @@ def stats(test_loader, model, loss_func, res_dir, params, Beta, bc_idx, Theta, v
             #
             # log(ww_proj_oja_angle, f'{res_dir}/ww_proj_oja_angle.txt')
             #
-            # # -- compute and store aggregated update term
-            # dw = []
-            # for i, g in enumerate(pseudo_grad):
-            #     dw.append(-Theta[0] * g)
-            #     if '9' in vec:
-            #         dw[i] -= Theta[2] * Oja[i]
+            # -- compute and store aggregated update term
+            dw = []
+            sv_PG_max, sv_PG_mean, sv_PG_var = [], [], []
+            sv_Oja_max, sv_Oja_mean, sv_Oja_var = [], [], []
+            for i, g in enumerate(pseudo_grad):
+                dw.append(-Theta[0] * g)
+                SV_PG = torch.linalg.svdvals(g.to(device))
+                sv_PG_max.append(torch.max(SV_PG).item())
+                sv_PG_mean.append(torch.mean(SV_PG).item())
+                sv_PG_var.append(torch.var(SV_PG).item())
+                if '9' in vec:
+                    dw[i] -= Theta[2] * Oja[i]
+                    SV_Oja = torch.linalg.svdvals(Oja[i].to(device))
+                    sv_Oja_max.append(torch.max(SV_Oja).item())
+                    sv_Oja_mean.append(torch.mean(SV_Oja).item())
+                    sv_Oja_var.append(torch.var(SV_Oja).item())
+
+            log(sv_PG_max, f'{res_dir}/sv_PG_max.txt')
+            log(sv_PG_mean, f'{res_dir}/sv_PG_mean.txt')
+            log(sv_PG_var, f'{res_dir}/sv_PG_var.txt')
+            
+            log(sv_Oja_max, f'{res_dir}/sv_Oja_max.txt')
+            log(sv_Oja_mean, f'{res_dir}/sv_Oja_mean.txt')
+            log(sv_Oja_var, f'{res_dir}/sv_Oja_var.txt')
+            # -- compute SVD of dW
+
             # log([torch.linalg.norm(dw_) for dw_ in dw], f'{res_dir}/dw_norm.txt')
             #
             # # -- compute angle between pseudo-gradient and Oja's Subspace term
@@ -511,13 +566,27 @@ class Plot:
         # self.plot_stats('w_dist', label_func_w, 'w_dist', ylim=[0, 15])
 
         # -- plot singular value
-        self.plot_stats('sigma_1_vec', label_func, 'sigma_1_vec')
-        self.plot_stats('sigma_2_vec', label_func_w, 'sigma_2_vec')
-        self.plot_stats('sigma_3_vec', label_func, 'sigma_3_vec')
-        self.plot_stats('sigma_4_vec', label_func_w, 'sigma_4_vec')
+        # self.plot_stats('sigma_1_vec', label_func, 'sigma_1_vec', ylim=[0.95, 1.01])
+        # self.plot_stats('sigma_2_vec', label_func_w, 'sigma_2_vec', ylim=[1, 4])
+        # self.plot_stats('sigma_3_vec', label_func, 'sigma_3_vec', ylim=[1, 4])
+        # self.plot_stats('sigma_4_vec', label_func_w, 'sigma_4_vec', ylim=[1, 1000])
+        # self.plot_stats('sv_W_var', label_func_w, 'sv_W_var', ylim=[0.0, 0.3])
+        # self.plot_stats('sv_W_mean', label_func_w, 'sv_W_mean', ylim=[0.8, 1.5])
 
+        # self.plot_stats('sv_dSig_var', label_func, 'sv_dSig_var')
+        # self.plot_stats('sv_dSig_mean', label_func, 'sv_dSig_mean')
 
+        # self.plot_stats('sv_j_var', label_func_w, 'sv_j_var')
+        # self.plot_stats('sv_j_mean', label_func_w, 'sv_j_mean')
+        # self.plot_stats('sv_j_max', label_func_w, 'sv_j_max')
         #
+        self.plot_stats('sv_PG_var', label_func_w, 'sv_PG_var')
+        self.plot_stats('sv_PG_mean', label_func_w, 'sv_PG_mean')
+        self.plot_stats('sv_PG_max', label_func_w, 'sv_PG_max')
+
+        self.plot_stats('sv_Oja_var', label_func_w, 'sv_Oja_var')
+        self.plot_stats('sv_Oja_mean', label_func_w, 'sv_Oja_mean')
+        self.plot_stats('sv_Oja_max', label_func_w, 'sv_Oja_max')
         # # -- Plot norm of update rules Oja's Subspace term
         # self.plot_stats('Oja_norm', label_func_w, 'Oja_norm')
         # self.plot_stats('pseudo_norm', label_func_w, 'pseudo_norm')
