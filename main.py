@@ -189,11 +189,13 @@ class Train:
         # -- initialize params
         for name, m in self.model.named_modules():
             if isinstance(m, torch.nn.Linear):
+                torch.nn.init.normal_(m.weight, 0, 0.01)
                 # torch.nn.init.orthogonal_(m.weight)
-                torch.nn.init.xavier_uniform(m.weight)
+                # torch.nn.init.xavier_uniform(m.weight)
             elif isinstance(m, torch.nn.Conv2d):
+                torch.nn.init.normal_(m.weight, 0, 0.01)
                 # torch.nn.init.orthogonal_(m.weight)
-                torch.nn.init.xavier_uniform(m.weight)
+                # torch.nn.init.xavier_uniform(m.weight)
 
         # -- enforce symmetric feedback initialization when backprop is training
         if self.fbk == 'sym':
@@ -292,7 +294,7 @@ def parse_args():
     args = parser.parse_args()
 
     # -- set save directory
-    args.test_name = 'Stiefel'
+    args.test_name = 'sec_naive_init_BP'
     test_sub_name = ''
     args.res_dir = f'./results/{args.test_name}/{test_sub_name}/' \
         f'{datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")}_{str(randrange(40))}'

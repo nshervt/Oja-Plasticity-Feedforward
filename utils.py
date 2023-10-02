@@ -105,11 +105,23 @@ def stats(test_loader, model, loss_func, res_dir, params, Beta, bc_idx, Theta, v
 
         """
             project w on stiefel manifold
-            
+
         Projects w on stiefel manifold and computes the new activations and logits.
         """
         # -- project w on stiefel manifold using SVD. Note: This is for BP only.
-        params_proj = {k: torch.svd(v.clone())[2].T for k, v in params.items()}
+        # params_proj = {k: torch.svd(v.clone())[2].T for k, v in params.items()}
+        params_proj = {k: torch.matmul(torch.svd(v.clone())[0], torch.svd(v.clone())[2].T) for k, v in params.items()}
+
+        # params_proj = {}
+        # for k, v in params.items():
+        #     U_, Sigma_, V_ = torch.linalg.svd(v.clone())
+        #
+        #     # -- initialize a matrix with same size as v
+        #     v_proj = torch.zeros_like(v)
+        #
+        #     for i in range(len(Sigma_)):
+        #         v_proj += torch.matmul(U_[:, i].unsqueeze(1), V_[i, :].unsqueeze(0))
+        #     params_proj[k] = v_proj
 
         # -- predict
         y_proj, logits_proj = _stateless.functional_call(model, params_proj, x)
@@ -126,169 +138,177 @@ def stats(test_loader, model, loss_func, res_dir, params, Beta, bc_idx, Theta, v
         log(orth_err, f'{res_dir}/orth_err_proj.txt')
 
         with torch.no_grad():
-            """
-                Modulatory signal stats
-
-            Computes and stores statistics of the modulatory signal (errors)
-            distribution, such as mean, variance, skewness, and kurtosis. It also
-            calculates the mean over standard deviation and the mean of the norm over
-            the mini-batch. Additionally, it saves error signals at iterations 5 and
-            5005.
-
-            Furthermore, it computes the angle between the modulatory signal (error)
-            in the test and its corresponding backproped counterpart. Moreover, it
-            calculates the ratio between the norm of the error and its backproped
-            analog.
-            """
-            # -- compute modulatory signals
-            feedback = {k: v for k, v in params.items() if 'fk' in k}
-            e = [F.softmax(logits) - F.one_hot(label, num_classes=logits.shape[1])]
-            for y_, i in zip(reversed(y), reversed(list(feedback))):
-                e.insert(0, torch.matmul(e[0], feedback[i]) * (1 - torch.exp(-Beta * y_)))
-
-            # -- compute backprop modulatory signals
-            e_sym = [e[-1]]
+            # """
+            #     Modulatory signal stats
+            #
+            # Computes and stores statistics of the modulatory signal (errors)
+            # distribution, such as mean, variance, skewness, and kurtosis. It also
+            # calculates the mean over standard deviation and the mean of the norm over
+            # the mini-batch. Additionally, it saves error signals at iterations 5 and
+            # 5005.
+            #
+            # Furthermore, it computes the angle between the modulatory signal (error)
+            # in the test and its corresponding backproped counterpart. Moreover, it
+            # calculates the ratio between the norm of the error and its backproped
+            # analog.
+            # """
+            # # -- compute modulatory signals
+            # feedback = {k: v for k, v in params.items() if 'fk' in k}
+            # e = [F.softmax(logits) - F.one_hot(label, num_classes=logits.shape[1])]
+            # for y_, i in zip(reversed(y), reversed(list(feedback))):
+            #     e.insert(0, torch.matmul(e[0], feedback[i]) * (1 - torch.exp(-Beta * y_)))
+            #
+            # # -- compute backprop modulatory signals
+            # e_sym = [e[-1]]
             W = {k: v for k, v in params.items() if 'fd' in k}
-            for y_, i in zip(reversed(y), reversed(list(W))):
-                e_sym.insert(0, torch.matmul(e_sym[0], W[i]) * (1 - torch.exp(-Beta * y_)))
-
-            log([measure_angle(e_FA.mean(dim=0), e_BP.mean(dim=0)) for e_FA, e_BP in zip(e, e_sym)],
-                f'{res_dir}/e_ang.txt')
-
-            # -- Compute Modulatory Signal for projected weights
-            feedback_proj = {k: v for k, v in params_proj.items() if 'fk' in k}
-            e_proj = [F.softmax(logits_proj) - F.one_hot(label, num_classes=logits_proj.shape[1])]
-            for y_, i in zip(reversed(y_proj), reversed(list(feedback_proj))):
-                e_proj.insert(0, torch.matmul(e_proj[0], feedback_proj[i]) * (1 - torch.exp(-Beta * y_)))
-
-            """
-                Weight update stats
-
-            Computes the mean, variance, standard deviation, and norm of the
-            pseudo-gradient update term.
-
-            Then, we look at the statistics of the weight updates. We compute the
-            weight updates for all layers based on the plasticity rule and log
-            the mean, standard deviation, and variance of the weight updates to
-            files.
-            """
-            # -- compute and store pseudo-gradient term
-            pseudo_grad = [torch.matmul(e_post.T, y_pre) for y_pre, e_post in zip(y, e[1:])]
-            log([abs(Theta[0]) * torch.linalg.norm(g) for g in pseudo_grad], f'{res_dir}/pseudo_norm.txt')
-
-            # -- compute and store Oja's Subspace term
-            if '9' in vec:
-                Oja = [torch.matmul(y_post.T, y_pre) - torch.matmul(torch.matmul(y_post.T, y_post), w)
-                       for y_pre, y_post, w in zip(y, [*y[1:], F.softmax(logits, dim=1)], W.values())]
-                log([abs(Theta[2]) * torch.linalg.norm(Oja_) for Oja_ in Oja], f'{res_dir}/Oja_norm.txt')
-
-            # -- compute and store aggregated update term
-            dw = []
-            for i, g in enumerate(pseudo_grad):
-                dw.append(-Theta[0] * g)
-                if '9' in vec:
-                    dw[i] -= Theta[2] * Oja[i]
-            log([torch.linalg.norm(dw_) for dw_ in dw], f'{res_dir}/dw_norm.txt')
-
-            # -- compute angle between pseudo-gradient and Oja's Subspace term
-            log([measure_angle(-Theta[0] * v1.flatten(), -Theta[2] * v2.flatten()) for v1, v2 in zip(pseudo_grad, Oja)],
-                f'{res_dir}/pseudo_Oja_angle.txt')
-
-            # -- compute angle between pseudo-gradient and the overall update term
-            log([measure_angle(-Theta[0] * v1.flatten(), v2.flatten()) for v1, v2 in zip(pseudo_grad, dw)],
-                f'{res_dir}/pseudo_dw_angle.txt')
-
-            # -- compute angle between Oja's Subspace term and the overall update term
-            log([measure_angle(-Theta[2] * v1.flatten(), v2.flatten()) for v1, v2 in zip(Oja, dw)],
-                f'{res_dir}/Oja_dw_angle.txt')
-
-            """
-                Compute projected update terms
-                
-            Computes the projected update terms on the tangent space of the Stiefel 
-            manifold for all layers. Then, we compute the angle between the projected
-            update terms and the original term.
-            """
-            pseudo_proj, Oja_proj, dw_proj = [], [], []
-            for i, (pseudo_grad_, w) in enumerate(zip(pseudo_grad, W.values())):
-                # -- project pseudo-gradient on the tangent space of the Stiefel manifold
-                A = torch.matmul(w.T, -Theta[0] * pseudo_grad_)
-                pseudo_proj.append(-Theta[0] * pseudo_grad_ - torch.matmul(w, 0.5 * (A + A.T)))
-
-                # -- project Oja on the tangent space of the Stiefel manifold
-                if '9' in vec:
-                    A = torch.matmul(w.T, -Theta[2] * Oja[i])
-                    Oja_proj.append(-Theta[2] * Oja[i] - torch.matmul(w, 0.5 * (A + A.T)))
-
-                # -- project aggregated update on the tangent space of the Stiefel manifold
-                A = torch.matmul(w.T, dw[i])
-                dw_proj.append(dw[i] - torch.matmul(w, 0.5 * (A + A.T)))
-
-            # -- compute angle between update rules and their projected term
-            log([measure_angle(v1.flatten(), -Theta[0] * v2.flatten()) for v1, v2 in zip(pseudo_proj, pseudo_grad)],
-                f'{res_dir}/pseudo_proj_angle.txt')
-            log([measure_angle(v1.flatten(), -Theta[2] * v2.flatten()) for v1, v2 in zip(Oja_proj, Oja)],
-                f'{res_dir}/Oja_proj_angle.txt')
-            log([measure_angle(v1.flatten(), v2.flatten()) for v1, v2 in zip(dw_proj, dw)],
-                f'{res_dir}/dw_proj_angle.txt')
-
-            # -- compute angle between projected terms
-            log([measure_angle(v1.flatten(), v2.flatten()) for v1, v2 in zip(Oja_proj, dw_proj)],
-                f'{res_dir}/Oja_dw_proj_angle.txt')
-            log([measure_angle(v1.flatten(), v2.flatten()) for v1, v2 in zip(pseudo_proj, dw_proj)],
-                f'{res_dir}/pseudo_dw_proj_angle.txt')
-            log([measure_angle(v1.flatten(), v2.flatten()) for v1, v2 in zip(pseudo_proj, Oja_proj)],
-                f'{res_dir}/pseudo_Oja_proj_angle.txt')
-
-            # -- compute norm of the projected terms
-            log([torch.linalg.norm(v) for v in pseudo_proj], f'{res_dir}/pseudo_grad_proj_norm.txt')
-            log([torch.linalg.norm(v) for v in Oja_proj], f'{res_dir}/Oja_proj_norm.txt')
-            log([torch.linalg.norm(v) for v in dw_proj], f'{res_dir}/dw_proj_norm.txt')
-
-            # -- compute the angle between F_Oja and pseudo_proj
-            log([measure_angle(v1.flatten(), v2.flatten()) for v1, v2 in zip(dw, pseudo_proj)],
-                f'{res_dir}/Riemann_grad_F_Oja_angle.txt')
-
-            """
-                Compute projected update terms at W_proj
-
-            Computes the projected update terms on the tangent space of the Stiefel 
-            manifold computed using W_proj for all layers. Then, we compute the angle 
-            between the projected update terms and the original term.
-            """
-            # -- compute pseudo-gradient at W_proj
-            pseudo_grad_W_proj = [torch.matmul(e_post.T, y_pre) for y_pre, e_post in zip(y_proj, e_proj[1:])]
-
-            pseudo_proj_W_proj, Oja_proj_W_proj, dw_proj_W_proj = [], [], []
-            for i, (pseudo_grad_, w) in enumerate(zip(pseudo_grad_W_proj, params_proj.values())):
-                # -- project pseudo-gradient computed at W_proj on the tangent space of the Stiefel manifold at W_proj
-                A = torch.matmul(w.T, - pseudo_grad_)
-                pseudo_proj_W_proj.append(- pseudo_grad_ - torch.matmul(w, 0.5 * (A + A.T)))
-
-                # -- project Oja on the tangent space of the Stiefel manifold at W_proj
-                if '9' in vec:
-                    A = torch.matmul(w.T, -Theta[2] * Oja[i])
-                    Oja_proj_W_proj.append(-Theta[2] * Oja[i] - torch.matmul(w, 0.5 * (A + A.T)))
-
-                # -- project aggregated update on the tangent space of the Stiefel manifold at W_proj
-                A = torch.matmul(w.T, dw[i])
-                dw_proj_W_proj.append(dw[i] - torch.matmul(w, 0.5 * (A + A.T)))
-
-            # -- compute angle between update rules and their projected term
-            log([measure_angle(v1.flatten(), -Theta[0] * v2.flatten()) for v1, v2 in zip(pseudo_proj_W_proj, pseudo_grad)],
-                f'{res_dir}/pseudo_proj_W_proj_angle.txt')
-            log([measure_angle(v1.flatten(), -Theta[2] * v2.flatten()) for v1, v2 in zip(Oja_proj_W_proj, Oja)],
-                f'{res_dir}/Oja_proj_W_proj_angle.txt')
-            log([measure_angle(v1.flatten(), v2.flatten()) for v1, v2 in zip(dw_proj_W_proj, dw)],
-                f'{res_dir}/dw_proj_W_proj_angle.txt')
-
-            # -- compute the angle between F_Oja and Riemannian gradient at W_proj
-            log([measure_angle(v1.flatten(), v2.flatten()) for v1, v2 in zip(dw, pseudo_proj_W_proj)],
-                f'{res_dir}/Riemann_grad_F_Oja_W_proj_angle.txt')
+            # for y_, i in zip(reversed(y), reversed(list(W))):
+            #     e_sym.insert(0, torch.matmul(e_sym[0], W[i]) * (1 - torch.exp(-Beta * y_)))
+            #
+            # log([measure_angle(e_FA.mean(dim=0), e_BP.mean(dim=0)) for e_FA, e_BP in zip(e, e_sym)],
+            #     f'{res_dir}/e_ang.txt')
+            #
+            # # -- Compute Modulatory Signal for projected weights
+            # feedback_proj = {k: v for k, v in params_proj.items() if 'fk' in k}
+            # e_proj = [F.softmax(logits_proj) - F.one_hot(label, num_classes=logits_proj.shape[1])]
+            # for y_, i in zip(reversed(y_proj), reversed(list(feedback_proj))):
+            #     e_proj.insert(0, torch.matmul(e_proj[0], feedback_proj[i]) * (1 - torch.exp(-Beta * y_)))
+            #
+            # """
+            #     Weight update stats
+            #
+            # Computes the mean, variance, standard deviation, and norm of the
+            # pseudo-gradient update term.
+            #
+            # Then, we look at the statistics of the weight updates. We compute the
+            # weight updates for all layers based on the plasticity rule and log
+            # the mean, standard deviation, and variance of the weight updates to
+            # files.
+            # """
+            # # -- compute and store pseudo-gradient term
+            # pseudo_grad = [torch.matmul(e_post.T, y_pre) for y_pre, e_post in zip(y, e[1:])]
+            # log([abs(Theta[0]) * torch.linalg.norm(g) for g in pseudo_grad], f'{res_dir}/pseudo_norm.txt')
+            #
+            # # -- compute and store Oja's Subspace term
+            # if '9' in vec:
+            #     Oja = [torch.matmul(y_post.T, y_pre) - torch.matmul(torch.matmul(y_post.T, y_post), w)
+            #            for y_pre, y_post, w in zip(y, [*y[1:], F.softmax(logits, dim=1)], W.values())]
+            #     log([abs(Theta[2]) * torch.linalg.norm(Oja_) for Oja_ in Oja], f'{res_dir}/Oja_norm.txt')
+            #
+            # # -- compute the angle between the Oja's rule and the line connecting W to W_proj
+            # ww_proj_oja_angle = []
+            # for w, w_proj, oja_ in zip(params.values(), params_proj.values(), Oja):
+            #     ww_proj = w_proj - w
+            #     ww_proj_oja_angle.append(measure_angle(ww_proj.flatten(), oja_.flatten()))
+            #
+            # log(ww_proj_oja_angle, f'{res_dir}/ww_proj_oja_angle.txt')
+            #
+            # # -- compute and store aggregated update term
+            # dw = []
+            # for i, g in enumerate(pseudo_grad):
+            #     dw.append(-Theta[0] * g)
+            #     if '9' in vec:
+            #         dw[i] -= Theta[2] * Oja[i]
+            # log([torch.linalg.norm(dw_) for dw_ in dw], f'{res_dir}/dw_norm.txt')
+            #
+            # # -- compute angle between pseudo-gradient and Oja's Subspace term
+            # log([measure_angle(-Theta[0] * v1.flatten(), -Theta[2] * v2.flatten()) for v1, v2 in zip(pseudo_grad, Oja)],
+            #     f'{res_dir}/pseudo_Oja_angle.txt')
+            #
+            # # -- compute angle between pseudo-gradient and the overall update term
+            # log([measure_angle(-Theta[0] * v1.flatten(), v2.flatten()) for v1, v2 in zip(pseudo_grad, dw)],
+            #     f'{res_dir}/pseudo_dw_angle.txt')
+            #
+            # # -- compute angle between Oja's Subspace term and the overall update term
+            # log([measure_angle(-Theta[2] * v1.flatten(), v2.flatten()) for v1, v2 in zip(Oja, dw)],
+            #     f'{res_dir}/Oja_dw_angle.txt')
+            #
+            # """
+            #     Compute projected update terms
+            #
+            # Computes the projected update terms on the tangent space of the Stiefel
+            # manifold for all layers. Then, we compute the angle between the projected
+            # update terms and the original term.
+            # """
+            # pseudo_proj, Oja_proj, dw_proj = [], [], []
+            # for i, (pseudo_grad_, w) in enumerate(zip(pseudo_grad, W.values())):
+            #     # -- project pseudo-gradient on the tangent space of the Stiefel manifold
+            #     A = torch.matmul(w.T, -Theta[0] * pseudo_grad_)
+            #     pseudo_proj.append(-Theta[0] * pseudo_grad_ - torch.matmul(w, 0.5 * (A + A.T)))
+            #
+            #     # -- project Oja on the tangent space of the Stiefel manifold
+            #     if '9' in vec:
+            #         A = torch.matmul(w.T, -Theta[2] * Oja[i])
+            #         Oja_proj.append(-Theta[2] * Oja[i] - torch.matmul(w, 0.5 * (A + A.T)))
+            #
+            #     # -- project aggregated update on the tangent space of the Stiefel manifold
+            #     A = torch.matmul(w.T, dw[i])
+            #     dw_proj.append(dw[i] - torch.matmul(w, 0.5 * (A + A.T)))
+            #
+            # # -- compute angle between update rules and their projected term
+            # log([measure_angle(v1.flatten(), -Theta[0] * v2.flatten()) for v1, v2 in zip(pseudo_proj, pseudo_grad)],
+            #     f'{res_dir}/pseudo_proj_angle.txt')
+            # log([measure_angle(v1.flatten(), -Theta[2] * v2.flatten()) for v1, v2 in zip(Oja_proj, Oja)],
+            #     f'{res_dir}/Oja_proj_angle.txt')
+            # log([measure_angle(v1.flatten(), v2.flatten()) for v1, v2 in zip(dw_proj, dw)],
+            #     f'{res_dir}/dw_proj_angle.txt')
+            #
+            # # -- compute angle between projected terms
+            # log([measure_angle(v1.flatten(), v2.flatten()) for v1, v2 in zip(Oja_proj, dw_proj)],
+            #     f'{res_dir}/Oja_dw_proj_angle.txt')
+            # log([measure_angle(v1.flatten(), v2.flatten()) for v1, v2 in zip(pseudo_proj, dw_proj)],
+            #     f'{res_dir}/pseudo_dw_proj_angle.txt')
+            # log([measure_angle(v1.flatten(), v2.flatten()) for v1, v2 in zip(pseudo_proj, Oja_proj)],
+            #     f'{res_dir}/pseudo_Oja_proj_angle.txt')
+            #
+            # # -- compute norm of the projected terms
+            # log([torch.linalg.norm(v) for v in pseudo_proj], f'{res_dir}/pseudo_grad_proj_norm.txt')
+            # log([torch.linalg.norm(v) for v in Oja_proj], f'{res_dir}/Oja_proj_norm.txt')
+            # log([torch.linalg.norm(v) for v in dw_proj], f'{res_dir}/dw_proj_norm.txt')
+            #
+            # # -- compute the angle between F_Oja and pseudo_proj
+            # log([measure_angle(v1.flatten(), v2.flatten()) for v1, v2 in zip(dw, pseudo_proj)],
+            #     f'{res_dir}/Riemann_grad_F_Oja_angle.txt')
+            #
+            # """
+            #     Compute projected update terms at W_proj
+            #
+            # Computes the projected update terms on the tangent space of the Stiefel
+            # manifold computed using W_proj for all layers. Then, we compute the angle
+            # between the projected update terms and the original term.
+            # """
+            # # -- compute pseudo-gradient at W_proj
+            # pseudo_grad_W_proj = [torch.matmul(e_post.T, y_pre) for y_pre, e_post in zip(y_proj, e_proj[1:])]
+            #
+            # pseudo_proj_W_proj, Oja_proj_W_proj, dw_proj_W_proj = [], [], []
+            # for i, (pseudo_grad_, w) in enumerate(zip(pseudo_grad_W_proj, params_proj.values())):
+            #     # -- project pseudo-gradient computed at W_proj on the tangent space of the Stiefel manifold at W_proj
+            #     A = torch.matmul(w.T, - pseudo_grad_)
+            #     pseudo_proj_W_proj.append(- pseudo_grad_ - torch.matmul(w, 0.5 * (A + A.T)))
+            #
+            #     # -- project Oja on the tangent space of the Stiefel manifold at W_proj
+            #     if '9' in vec:
+            #         A = torch.matmul(w.T, -Theta[2] * Oja[i])
+            #         Oja_proj_W_proj.append(-Theta[2] * Oja[i] - torch.matmul(w, 0.5 * (A + A.T)))
+            #
+            #     # -- project aggregated update on the tangent space of the Stiefel manifold at W_proj
+            #     A = torch.matmul(w.T, dw[i])
+            #     dw_proj_W_proj.append(dw[i] - torch.matmul(w, 0.5 * (A + A.T)))
+            #
+            # # -- compute angle between update rules and their projected term
+            # log([measure_angle(v1.flatten(), -Theta[0] * v2.flatten()) for v1, v2 in zip(pseudo_proj_W_proj, pseudo_grad)],
+            #     f'{res_dir}/pseudo_proj_W_proj_angle.txt')
+            # log([measure_angle(v1.flatten(), -Theta[2] * v2.flatten()) for v1, v2 in zip(Oja_proj_W_proj, Oja)],
+            #     f'{res_dir}/Oja_proj_W_proj_angle.txt')
+            # log([measure_angle(v1.flatten(), v2.flatten()) for v1, v2 in zip(dw_proj_W_proj, dw)],
+            #     f'{res_dir}/dw_proj_W_proj_angle.txt')
+            #
+            # # -- compute the angle between F_Oja and Riemannian gradient at W_proj
+            # log([measure_angle(v1.flatten(), v2.flatten()) for v1, v2 in zip(dw, pseudo_proj_W_proj)],
+            #     f'{res_dir}/Riemann_grad_F_Oja_W_proj_angle.txt')
 
             """
                 orthonormality error 
-                
+
             Measure the orthonormality error ||wwT-I|| for the weight matrices of all
             layers.
             """
@@ -299,7 +319,7 @@ def stats(test_loader, model, loss_func, res_dir, params, Beta, bc_idx, Theta, v
 
             """ 
                 Oja's error
-                
+
             Measure deviation from the stable solution of the Oja's rule.
             """
             log([(y[i] - torch.matmul(torch.matmul(y[i], w.T), w)).norm(dim=1).mean() ** 2
@@ -457,50 +477,52 @@ class Plot:
         label_func_w = lambda x: r'$w_{{{},{}}}$'.format(x, x + 1)
         self.plot_stats('ort', label_func_w, f'Orthonormality error of weight matrices', ylim=[0, 100])
         self.plot_stats('orth_err', label_func_w, 'orth_err', ylim=[0, 15])
-        self.plot_stats('orth_err_proj', label_func_w, 'orth_err_proj', ylim=[0, 15])
-        self.plot_stats('w_dist', label_func_w, 'w_dist', ylim=[0, 15])
-
-        # -- Plot norm of update rules Oja's Subspace term
-        self.plot_stats('Oja_norm', label_func_w, 'Oja_norm')
-        self.plot_stats('pseudo_norm', label_func_w, 'pseudo_norm')
-        self.plot_stats('dw_norm', label_func_w, 'dw_norm')
-
-        # -- Plot angle between update rules
-        self.plot_stats('pseudo_Oja_angle', label_func_w, 'pseudo_Oja_angle', ylim=[0, 110])
-        self.plot_stats('pseudo_dw_angle', label_func_w, 'pseudo_dw_angle', ylim=[0, 110])
-        self.plot_stats('Oja_dw_angle', label_func_w, 'Oja_dw_angle', ylim=[0, 110])
-
-        # -- Plot angle between update rules and their projections
-        self.plot_stats('pseudo_proj_angle', label_func_w, 'pseudo_proj_angle', ylim=[0, 110])
-        self.plot_stats('Oja_proj_angle', label_func_w, 'Oja_proj_angle', ylim=[0, 110])
-        self.plot_stats('dw_proj_angle', label_func_w, 'dw_proj_angle', ylim=[0, 110])
-
-        # -- Plot angle between projections
-        self.plot_stats('Oja_dw_proj_angle', label_func_w, 'Oja_dw_proj_angle', ylim=[0, 110])
-        self.plot_stats('pseudo_dw_proj_angle', label_func_w, 'pseudo_dw_proj_angle', ylim=[0, 110])
-        self.plot_stats('pseudo_Oja_proj_angle', label_func_w, 'pseudo_Oja_proj_angle', ylim=[0, 110])
-
-        # -- Plot norm of the projected terms
-        self.plot_stats('pseudo_grad_proj_norm', label_func_w, 'pseudo_grad_proj_norm')
-        self.plot_stats('Oja_proj_norm', label_func_w, 'Oja_proj_norm')
-        self.plot_stats('dw_proj_norm', label_func_w, 'dw_proj_norm')
-
-        # -- Plot angle between F_Oja and Riemannian gradient
-        self.plot_stats('Riemann_grad_F_Oja_angle', label_func_w, r'angle between $F^{Oja}$ and Riemannian gradient',
-                        ylim=[0, 110])
-
-        # -- compute the angle between F_Oja and pseudo_proj
-        self.plot_stats('Riemann_grad_F_Oja_angle', label_func_w, 'Riemann_grad_F_Oja_angle', ylim=[0, 110])
-
-        # -- compute angle between update rules and their projected term at W_proj
-        self.plot_stats('pseudo_proj_W_proj_angle', label_func_w, 'pseudo_proj_W_proj_angle', ylim=[0, 110])
-        self.plot_stats('Oja_proj_W_proj_angle', label_func_w, 'Oja_proj_W_proj_angle', ylim=[0, 110])
-        self.plot_stats('dw_proj_W_proj_angle', label_func_w, 'dw_proj_W_proj_angle', ylim=[0, 110])
-
-        # -- compute the angle between F_Oja and Riemannian gradient at W_proj
-        self.plot_stats('Riemann_grad_F_Oja_W_proj_angle', label_func_w, 'Riemann_grad_F_Oja_W_proj_angle',
-                        ylim=[0, 110])
-
+        # self.plot_stats('orth_err_proj', label_func_w, 'orth_err_proj', ylim=[0, 15])
+        # self.plot_stats('w_dist', label_func_w, 'w_dist', ylim=[0, 15])
+        #
+        # # -- Plot norm of update rules Oja's Subspace term
+        # self.plot_stats('Oja_norm', label_func_w, 'Oja_norm')
+        # self.plot_stats('pseudo_norm', label_func_w, 'pseudo_norm')
+        # self.plot_stats('dw_norm', label_func_w, 'dw_norm')
+        #
+        # # -- Plot angle between update rules and the line connecting weights to their projections
+        # self.plot_stats('ww_proj_oja_angle', label_func_w, 'ww_proj_oja_angle', ylim=[0, 110])
+        #
+        # # -- Plot angle between update rules
+        # self.plot_stats('pseudo_Oja_angle', label_func_w, 'pseudo_Oja_angle', ylim=[0, 110])
+        # self.plot_stats('pseudo_dw_angle', label_func_w, 'pseudo_dw_angle', ylim=[0, 110])
+        # self.plot_stats('Oja_dw_angle', label_func_w, 'Oja_dw_angle', ylim=[0, 110])
+        #
+        # # -- Plot angle between update rules and their projections
+        # self.plot_stats('pseudo_proj_angle', label_func_w, 'pseudo_proj_angle', ylim=[0, 110])
+        # self.plot_stats('Oja_proj_angle', label_func_w, 'Oja_proj_angle', ylim=[0, 110])
+        # self.plot_stats('dw_proj_angle', label_func_w, 'dw_proj_angle', ylim=[0, 110])
+        #
+        # # -- Plot angle between projections
+        # self.plot_stats('Oja_dw_proj_angle', label_func_w, 'Oja_dw_proj_angle', ylim=[0, 110])
+        # self.plot_stats('pseudo_dw_proj_angle', label_func_w, 'pseudo_dw_proj_angle', ylim=[0, 110])
+        # self.plot_stats('pseudo_Oja_proj_angle', label_func_w, 'pseudo_Oja_proj_angle', ylim=[0, 110])
+        #
+        # # -- Plot norm of the projected terms
+        # self.plot_stats('pseudo_grad_proj_norm', label_func_w, 'pseudo_grad_proj_norm')
+        # self.plot_stats('Oja_proj_norm', label_func_w, 'Oja_proj_norm')
+        # self.plot_stats('dw_proj_norm', label_func_w, 'dw_proj_norm')
+        #
+        # # -- Plot angle between F_Oja and Riemannian gradient
+        # self.plot_stats('Riemann_grad_F_Oja_angle', label_func_w, r'angle between $F^{Oja}$ and Riemannian gradient',
+        #                 ylim=[0, 110])
+        #
+        # # -- compute the angle between F_Oja and pseudo_proj
+        # self.plot_stats('Riemann_grad_F_Oja_angle', label_func_w, 'Riemann_grad_F_Oja_angle', ylim=[0, 110])
+        #
+        # # -- compute angle between update rules and their projected term at W_proj
+        # self.plot_stats('pseudo_proj_W_proj_angle', label_func_w, 'pseudo_proj_W_proj_angle', ylim=[0, 110])
+        # self.plot_stats('Oja_proj_W_proj_angle', label_func_w, 'Oja_proj_W_proj_angle', ylim=[0, 110])
+        # self.plot_stats('dw_proj_W_proj_angle', label_func_w, 'dw_proj_W_proj_angle', ylim=[0, 110])
+        #
+        # # -- compute the angle between F_Oja and Riemannian gradient at W_proj
+        # self.plot_stats('Riemann_grad_F_Oja_W_proj_angle', label_func_w, 'Riemann_grad_F_Oja_W_proj_angle',
+        #                 ylim=[0, 110])
 
 
 def main(res_dir):
@@ -516,8 +538,6 @@ if __name__ == '__main__':
     # tests.append('Stiefel/2023-08-07_17-57-01_39')
     # tests.append('Stiefel/2023-08-07_17-57-07_7')
     tests.append('Stiefel/2023-08-07_18-29-01_2')
-
-
 
     for test_dir in tests:
         main(f'{res_dir}/{test_dir}')

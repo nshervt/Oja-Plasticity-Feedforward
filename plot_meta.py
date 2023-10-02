@@ -30,15 +30,15 @@ class Plot:
                 ang = [np.nan_to_num(np.loadtxt(os.path.join(path, 'e_ang_meta.txt')))]
                 err = [np.nan_to_num(np.loadtxt(os.path.join(path, 'E1_meta.txt')))]
                 los = [np.nan_to_num(np.loadtxt(os.path.join(path, 'loss_meta.txt')))]
-                par = [np.nan_to_num(np.asarray([float(i) for i in strings])).reshape(-1, 12)]
+                # par = [np.nan_to_num(np.asarray([float(i) for i in strings])).reshape(-1, 12)]
             else:
                 acc.append(np.nan_to_num(np.loadtxt(os.path.join(path, 'acc_meta.txt'))))
                 ang.append(np.nan_to_num(np.loadtxt(os.path.join(path, 'e_ang_meta.txt'))))
                 err.append(np.nan_to_num(np.loadtxt(os.path.join(path, 'E1_meta.txt'))))
                 los.append(np.nan_to_num(np.loadtxt(os.path.join(path, 'loss_meta.txt'))))
-                par.append(np.nan_to_num(np.asarray([float(i) for i in strings])).reshape(-1, 12))
+                # par.append(np.nan_to_num(np.asarray([float(i) for i in strings])).reshape(-1, 12))
 
-        return np.array(acc), np.array(los), np.array(ang), np.array(par), np.array(err)
+        return np.array(acc), np.array(los), np.array(ang), np.array(ang), np.array(err)
 
     def get_quants(self, res, n_boot=500):
 
@@ -159,21 +159,33 @@ def main():
     my_plot = Plot('./results')
 
     """ Figure 3"""
-    plt.subplots(figsize=(14.1, 8.5))
+    plt.subplots(figsize=(16.7, 4.37))
 
     # -- plot accuracy
-    plt.subplot(2, 2, 1)
-    my_plot.plot_performance('meta_BP', type='acc', label='BP', color='k', color_bar=(0, 0, 0, 0.2),
+    plt.subplot(1, 2, 1)
+
+    my_plot.plot_performance('sec_local_BP_20', type='acc', label='BP', color='k', color_bar=(0, 0, 0, 0.2),
                              edgecolor_bar=(0, 0, 0, 0.2))
-    my_plot.plot_performance('meta_FA', type='acc', label='FA', color='b', color_bar=(0, 0, 1, 0.2),
+    my_plot.plot_performance('sec_local_BP_Oja_20', type='acc', label='BP+Oja', color='b', color_bar=(0, 0, 1, 0.2),
                              edgecolor_bar=(0, 0, 1, 0.2))
+    my_plot.plot_performance('sec_local_evl11_20', type='acc', label='Local', color='r', color_bar=(1, 0, 0, 0.2),
+                             edgecolor_bar=(1, 0, 0, 0.2))
 
     plt.xlabel('Episodes')
     plt.ylabel('Meta-accuracy')
-    plt.title(r'$\mathbf{a}$', x=-.22, fontsize=21)
+    # plt.title(r'$\mathbf{a}$', x=-.22, fontsize=21)
     plt.yticks([0, .2, .4, .6, .8, 1])
-    plt.xlim([-5, 601])
+    plt.xlim([-5, 481])
     plt.ylim([0, 1])
+    plt.legend(loc='lower right')
+
+
+    sns.despine()
+    plt.tight_layout()
+    plt.savefig('./meta_local_plasticity.png', bbox_inches='tight')
+    plt.close()
+
+    quit()
 
     # -- plot loss
     plt.subplot(2, 2, 2)
