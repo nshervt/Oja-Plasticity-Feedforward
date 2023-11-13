@@ -560,8 +560,6 @@ class Plot:
 
         # -- Plot orthonormality and Oja's error
         label_func_w = lambda x: r'$w_{{{},{}}}$'.format(x, x + 1)
-        self.plot_stats('ort', label_func_w, f'Orthonormality error of weight matrices', ylim=[0, 100])
-        self.plot_stats('orth_err', label_func_w, 'orth_err', ylim=[0, 15])
         # self.plot_stats('orth_err_proj', label_func_w, 'orth_err_proj', ylim=[0, 15])
         # self.plot_stats('w_dist', label_func_w, 'w_dist', ylim=[0, 15])
 
@@ -630,6 +628,8 @@ class Plot:
         # # -- compute the angle between F_Oja and Riemannian gradient at W_proj
         # self.plot_stats('Riemann_grad_F_Oja_W_proj_angle', label_func_w, 'Riemann_grad_F_Oja_W_proj_angle',
         #                 ylim=[0, 110])
+        self.plot_stats('oja_err', label_func_w, f'Distance from Oja,s solution', ylim=[0, 100])
+        self.plot_stats('orth_err', label_func_w, f'Orthonormality error of weight matrices', ylim=[0, 15])
 
 
 def main(res_dir):
