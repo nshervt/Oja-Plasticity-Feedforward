@@ -113,7 +113,8 @@ class Train:
             in_channel = 3
             dataset_train = datasets.CIFAR10('../../data', train=True, download=False, transform=transform)
             dataset_test = datasets.CIFAR10('../../data', train=False, download=False, transform=transform)
-        elif args.database == 'FASHIONMNIST':
+        elif args.database == 'FashionMNIST':
+            in_channel = 1
             dataset_train = datasets.FashionMNIST('../../data', train=True, download=False, transform=transform)
             dataset_test = datasets.FashionMNIST('../../data', train=False, download=False, transform=transform)
         elif args.database == 'MNIST':
@@ -292,8 +293,8 @@ def parse_args():
     args = parser.parse_args()
 
     # -- set save directory
-    args.test_name = 'Stiefel'
-    test_sub_name = ''
+    args.test_name = 'Baseline'
+    test_sub_name = 'Test 4'
     args.res_dir = f'./results/{args.test_name}/{test_sub_name}/' \
         f'{datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")}_{str(randrange(40))}'
 
