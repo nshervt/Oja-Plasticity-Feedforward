@@ -168,7 +168,8 @@ def stats(test_loader, model, loss_func, res_dir, params, Beta, bc_idx, Theta, v
 
             Measure deviation from the stable solution of the Oja's rule.
             """
-            log([(y[i] - torch.matmul(torch.matmul(y[i], w.T), w)).norm(dim=1).mean() ** 2
+            activation = [*y, F.softmax(logits, dim=1)]
+            log([((torch.matmul(activation[i], w.T) - torch.matmul(torch.matmul(activation[i+1], w), w.T)).norm(dim=1) ** 2).mean()
                  for i, w in enumerate(W.values())], f'{res_dir}/oja_err.txt')
 
     return loss, acc, dw_old  # fixme: return dw
