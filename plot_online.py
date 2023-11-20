@@ -19,29 +19,28 @@ class Plot:
     def load_data(self, test_dir, verbose=False):
 
         # -- load data
+        res = {}
         for idx, folder in enumerate([folders for _, folders, _ in os.walk(os.path.join(self.res_dir, test_dir))][0][:20]):
 
             path = os.path.join(self.res_dir, test_dir, folder)
 
             if idx == 0:
-                acc = [np.nan_to_num(np.loadtxt(os.path.join(path, 'acc_meta.txt')))]
-                ang = [np.nan_to_num(np.loadtxt(os.path.join(path, 'e_ang_meta.txt')))]
+                res['acc'] = [np.nan_to_num(np.loadtxt(os.path.join(path, 'acc.txt')))]
+                res['y_mean'] = [np.nan_to_num(np.loadtxt(os.path.join(path, 'y_mean.txt')))]
+                res['y_std'] = [np.nan_to_num(np.loadtxt(os.path.join(path, 'y_std.txt')))]
+                res['oja_err'] = [np.nan_to_num(np.loadtxt(os.path.join(path, 'oja_err.txt')))]
+                res['orth_err'] = [np.nan_to_num(np.loadtxt(os.path.join(path, 'orth_err.txt')))]
             else:
-                acc.append(np.nan_to_num(np.loadtxt(os.path.join(path, 'acc_meta.txt'))))
-                ang.append(np.nan_to_num(np.loadtxt(os.path.join(path, 'e_ang_meta.txt'))))
+                res['acc'].append(np.nan_to_num(np.loadtxt(os.path.join(path, 'acc.txt'))))
+                res['y_mean'].append(np.nan_to_num(np.loadtxt(os.path.join(path, 'y_mean.txt'))))
+                res['y_std'].append(np.nan_to_num(np.loadtxt(os.path.join(path, 'y_std.txt'))))
+                res['oja_err'].append(np.nan_to_num(np.loadtxt(os.path.join(path, 'oja_err.txt'))))
+                res['orth_err'].append(np.nan_to_num(np.loadtxt(os.path.join(path, 'orth_err.txt'))))
 
-            if verbose:
-                burn_in = 100
-                print('{}'.format(folder), end='\t \t')
-                for angle in ang[-1][burn_in:, :-1].mean(axis=0):
-                    print('{:.2f}'.format(angle), end=' ')
-                print()
+        for key in res.keys():
+            res[key] = np.array(res[key])
 
-                # -- store data
-                np.savetxt(os.path.join(self.data_dir, 'data_tab_{}_ang.csv'.format(folder)), ang[-1][burn_in:, :-1], delimiter=',',
-                           header='alpha_0, alpha_1, alpha_2', fmt='%s', comments='')
-
-        return np.array(acc), np.array(ang)
+        return res
 
     def get_quants(self, res, n_boot=500):
 
@@ -66,40 +65,27 @@ class Plot:
     def plot_performance(self, test_dir, label=None, color=None, color_bar=None, edgecolor_bar=None, save=True):
 
         # -- load data
-        prf, _ = self.load_data(test_dir)
+        res = self.load_data(test_dir)
 
         # -- get quantiles
-        quants = self.get_quants(prf)
+        quants = self.get_quants(res['acc'])
 
         # -- plot
-        plt.fill_between(range(len(prf.transpose())), quants[0, :], quants[2, :], color=color_bar, edgecolor=edgecolor_bar, lw=0.1)
-        plt.plot(range(len(prf.transpose())), quants[1, :], color=color, label=label)
+        plt.fill_between(range(len(res['acc'].transpose())), quants[0, :], quants[2, :], color=color_bar, edgecolor=edgecolor_bar, lw=0.1)
+        plt.plot(range(len(res['acc'].transpose())), quants[1, :], color=color, label=label)
 
-        # -- store data
-        if save:
-            np.savetxt(os.path.join(self.data_dir, 'data_fig_{}_acc.csv'.format(test_dir)), quants.T, delimiter=',', header='lower limit, mean, upper limit',
-                       fmt='%s', comments='')
-
-    def plot_angle(self, test_dir, save=True):
+    def plot_multi(self, test_dir, key, label_func=None):
 
         # -- load data
-        _, ang = self.load_data(test_dir)
+        res = self.load_data(test_dir)
 
         # -- get quantiles
-        quants = self.get_quants(ang)
+        quants = self.get_quants(res[key])
 
         # -- plot
-        colors = sns.color_palette('muted')
-        labels = ''
-        for i in range(1, ang.shape[2]-1):
-            plt.plot(range(ang.shape[1]), quants[1, :, i], color=colors[i-1], label=r'$\alpha_{}$'.format(i))  # todo: plot mean instead
-            labels += 'alpha_{}, '.format(i)
-        plt.plot(range(ang.shape[1]), 90*np.ones(ang.shape[1]), color='lightgray', linestyle='dashed')
-
-        # -- store data
-        if save:
-            np.savetxt(os.path.join(self.data_dir, 'data_fig_{}_ang.csv'.format(test_dir)), quants[1, :, range(1, ang.shape[2]-1)].T, delimiter=',',
-                       header=labels, fmt='%s', comments='')
+        colors = sns.color_palette('muted', n_colors=res[key].shape[2])
+        for i in range(1, res[key].shape[2] - 1) if key in ['y_mean', 'y_std'] else range(res[key].shape[2] - 1):
+            plt.plot(range(res[key].shape[1]), quants[1, :, i], color=colors[i], label=label_func(i))
 
 
 def main():
@@ -108,72 +94,18 @@ def main():
     sns.set_palette('muted')
 
     my_plot = Plot('./results')
+    dir_name = 'Naive_initialization_crc'
+    # 'Baseline_crc', 'Weight_transport_crc', 'Vanishing_gradients_crc', 'Naive_initialization_crc'
+    test_name = dir_name[:-4]
 
-    """ Figure 1"""
-    plt.subplots(figsize=(14.1, 4.37))
-
-    # -- plot accuracy
-    plt.subplot(1, 2, 1)
-    my_plot.plot_performance('online_BP', label='BP', color='k', color_bar=(0, 0, 0, 0.2), edgecolor_bar=(0, 0, 0, 0.2))
-    my_plot.plot_performance('online_bio', label='bio', color='r', color_bar=(1, 0, 0, 0.2), edgecolor_bar=(1, 0, 0, 0.2))
-    my_plot.plot_performance('online_FA', label='FA', color='b', color_bar=(0, 0, 1, 0.2), edgecolor_bar=(0, 0, 1, 0.2))
-
-    plt.xlabel('Episodes')
-    plt.ylabel('Accuracy')
-    plt.title(r'$\mathbf{a}$', x=-.22, fontsize=21)
-    plt.yticks([0, .2, .4, .6, .8, 1])
-    plt.xlim([-5, 5001])
-    plt.ylim([0, 1])
-    plt.legend()
-
-    # -- plot alignment
-    plt.subplot(1, 2, 2)
-    my_plot.plot_angle('online_FA')
-
-    plt.xlabel('Episodes')
-    plt.ylabel('Angle')
-    plt.title(r'$\mathbf{b}$', x=-.22, fontsize=21)
-    plt.xlim([-5, 5001])
-    plt.ylim([0, 110])
-    plt.legend()
-
-    sns.despine()
-    plt.tight_layout()
-    plt.savefig('./online.png', bbox_inches='tight')
-    plt.close()
-
-    """ Figure S1 """
+    """ MNIST: accuracy """
     plt.subplots(figsize=(16.7, 4.37))
 
     # -- plot accuracy
     plt.subplot(1, 2, 1)
-    my_plot.plot_performance('online_BP', label='BP', color='k', color_bar=(0, 0, 0, 0.2), edgecolor_bar=(0, 0, 0, 0.2))
-    my_plot.plot_performance('online_bio', label='bio', color='r', color_bar=(1, 0, 0, 0.2), edgecolor_bar=(1, 0, 0, 0.2))
-    my_plot.plot_performance('online_DFA', label='DFA', color='g', color_bar=(0, 1, 0, 0.2), edgecolor_bar=(0, 1, 0, 0.2))
-    my_plot.plot_performance('online_FA', label='FA', color='b', color_bar=(0, 0, 1, 0.2), edgecolor_bar=(0, 0, 1, 0.2))
-
-    plt.xlabel('No. training data')
-    plt.ylabel('Accuracy')
-    plt.yticks([0, .2, .4, .6, .8, 1])
-    plt.xlim([-5, 5001])
-    plt.ylim([0, 1])
-    plt.legend(loc='lower right')
-
-    sns.despine()
-    plt.tight_layout()
-    plt.savefig('./online_DFA.png', bbox_inches='tight')
-    plt.close()
-
-    """ Figure S4 """
-    plt.subplots(figsize=(16.7, 4.37))
-
-    # -- plot accuracy
-    plt.subplot(1, 2, 1)
-    my_plot.plot_performance('online_FashionMNIST_BP', label='BP', color='k', color_bar=(0, 0, 0, 0.2),
+    my_plot.plot_performance(f'{dir_name}/Test 1', label='BP', color='k', color_bar=(0, 0, 0, 0.2),
                              edgecolor_bar=(0, 0, 0, 0.2))
-    my_plot.plot_performance('online_FashionMNIST_bio', label='bio', color='r', color_bar=(1, 0, 0, 0.2),
-                             edgecolor_bar=(1, 0, 0, 0.2))
-    my_plot.plot_performance('online_FashionMNIST_FA', label='FA', color='b', color_bar=(0, 0, 1, 0.2),
+    my_plot.plot_performance(f'{dir_name}/Test 2', label='BP+Oja', color='b', color_bar=(0, 0, 1, 0.2),
                              edgecolor_bar=(0, 0, 1, 0.2))
 
     plt.xlabel('No. training data')
@@ -185,33 +117,326 @@ def main():
 
     sns.despine()
     plt.tight_layout()
-    plt.savefig('./online_FashionMNIST.png', bbox_inches='tight')
+    plt.savefig(f'./results/{test_name}_MNIST_acc.png', bbox_inches='tight')
     plt.close()
 
-    """ Figure S6 """
-    plt.subplots(figsize=(14.1, 4.37))
+    """ MNIST: activation mean """
+    plt.subplots(figsize=(16.7, 4.37))
 
     # -- plot accuracy
     plt.subplot(1, 2, 1)
-    my_plot.plot_performance('online_normXavB_bio', label='bio', color='r', color_bar=(1, 0, 0, 0.2),
-                             edgecolor_bar=(1, 0, 0, 0.2))
-    my_plot.plot_performance('online_normXavB_FA', label='FA', color='b', color_bar=(0, 0, 1, 0.2),
+    my_plot.plot_multi(f'{dir_name}/Test 1', key='y_mean', label_func=lambda x: r'$y_{}$'.format(x))
+
+    plt.xlabel('No. training data')
+    plt.ylabel('Activation mean')
+    # plt.yticks([0, .2, .4, .6, .8, 1])
+    plt.xlim([-5, 5001])
+    plt.ylim([0., 1.5])
+    plt.legend(loc='lower right')
+
+    sns.despine()
+    plt.tight_layout()
+    plt.savefig(f'./results/{test_name}_MNIST_BP_y_mean.png', bbox_inches='tight')
+    plt.close()
+
+    plt.subplots(figsize=(16.7, 4.37))
+
+    # -- plot accuracy
+    plt.subplot(1, 2, 1)
+    my_plot.plot_multi(f'{dir_name}/Test 2', key='y_mean', label_func=lambda x: r'$y_{}$'.format(x))
+
+    plt.xlabel('No. training data')
+    plt.ylabel('Activation mean')
+    # plt.yticks([0, .2, .4, .6, .8, 1])
+    plt.xlim([-5, 5001])
+    plt.ylim([0., 1.5])
+    plt.legend(loc='lower right')
+
+    sns.despine()
+    plt.tight_layout()
+    plt.savefig(f'./results/{test_name}_MNIST_BPOja_y_mean.png', bbox_inches='tight')
+    plt.close()
+
+    """ MNIST: activation std """
+    plt.subplots(figsize=(16.7, 4.37))
+
+    # -- plot accuracy
+    plt.subplot(1, 2, 1)
+    my_plot.plot_multi(f'{dir_name}/Test 1', key='y_std', label_func=lambda x: r'$y_{}$'.format(x))
+
+    plt.xlabel('No. training data')
+    plt.ylabel('Activation std')
+    # plt.yticks([0, .2, .4, .6, .8, 1])
+    plt.xlim([-5, 5001])
+    plt.ylim([0., 1.5])
+    plt.legend(loc='lower right')
+
+    sns.despine()
+    plt.tight_layout()
+    plt.savefig(f'./results/{test_name}_MNIST_BP_y_std.png', bbox_inches='tight')
+    plt.close()
+
+    plt.subplots(figsize=(16.7, 4.37))
+
+    # -- plot accuracy
+    plt.subplot(1, 2, 1)
+    my_plot.plot_multi(f'{dir_name}/Test 2', key='y_std', label_func=lambda x: r'$y_{}$'.format(x))
+
+    plt.xlabel('No. training data')
+    plt.ylabel('Activation std')
+    # plt.yticks([0, .2, .4, .6, .8, 1])
+    plt.xlim([-5, 5001])
+    plt.ylim([0., 1.5])
+    plt.legend(loc='lower right')
+
+    sns.despine()
+    plt.tight_layout()
+    plt.savefig(f'./results/{test_name}_MNIST_BPOja_y_std.png', bbox_inches='tight')
+    plt.close()
+
+    """ MNIST: Oja's error """
+    plt.subplots(figsize=(16.7, 4.37))
+
+    # -- plot accuracy
+    plt.subplot(1, 2, 1)
+    my_plot.plot_multi(f'{dir_name}/Test 1', key='oja_err', label_func=lambda x: r'$w_{{{},{}}}$'.format(x, x + 1))
+
+    plt.xlabel('No. training data')
+    plt.ylabel("Oja's error")
+    # plt.yticks([0, .2, .4, .6, .8, 1])
+    plt.xlim([-5, 5001])
+    plt.ylim([0., 200])
+    plt.legend(loc='lower right')
+
+    sns.despine()
+    plt.tight_layout()
+    plt.savefig(f'./results/{test_name}_MNIST_BP_oja_err.png', bbox_inches='tight')
+    plt.close()
+
+    plt.subplots(figsize=(16.7, 4.37))
+
+    # -- plot accuracy
+    plt.subplot(1, 2, 1)
+    my_plot.plot_multi(f'{dir_name}/Test 2', key='oja_err', label_func=lambda x: r'$w_{{{},{}}}$'.format(x, x + 1))
+
+    plt.xlabel('No. training data')
+    plt.ylabel("Oja's error")
+    # plt.yticks([0, .2, .4, .6, .8, 1])
+    plt.xlim([-5, 5001])
+    plt.ylim([0., 200])
+    plt.legend(loc='lower right')
+
+    sns.despine()
+    plt.tight_layout()
+    plt.savefig(f'./results/{test_name}_MNIST_BPOja_oja_err.png', bbox_inches='tight')
+    plt.close()
+
+    """ MNIST: orthogonality error """
+    plt.subplots(figsize=(16.7, 4.37))
+
+    # -- plot accuracy
+    plt.subplot(1, 2, 1)
+    my_plot.plot_multi(f'{dir_name}/Test 1', key='orth_err', label_func=lambda x: r'$w_{{{},{}}}$'.format(x, x + 1))
+
+    plt.xlabel('No. training data')
+    plt.ylabel('Orthogonality error')
+    # plt.yticks([0, .2, .4, .6, .8, 1])
+    plt.xlim([-5, 5001])
+    plt.ylim([0, 15])
+    plt.legend(loc='lower right')
+
+    sns.despine()
+    plt.tight_layout()
+    plt.savefig(f'./results/{test_name}_MNIST_BP_orth_err.png', bbox_inches='tight')
+    plt.close()
+
+    plt.subplots(figsize=(16.7, 4.37))
+
+    # -- plot accuracy
+    plt.subplot(1, 2, 1)
+    my_plot.plot_multi(f'{dir_name}/Test 2', key='orth_err', label_func=lambda x: r'$w_{{{},{}}}$'.format(x, x + 1))
+
+    plt.xlabel('No. training data')
+    plt.ylabel('Orthogonality error')
+    # plt.yticks([0, .2, .4, .6, .8, 1])
+    plt.xlim([-5, 5001])
+    plt.ylim([0, 15])
+    plt.legend(loc='lower right')
+
+    sns.despine()
+    plt.tight_layout()
+    plt.savefig(f'./results/{test_name}_MNIST_BPOja_orth_err.png', bbox_inches='tight')
+    plt.close()
+
+    """ FashionMNIST: accuracy """
+    plt.subplots(figsize=(16.7, 4.37))
+
+    # -- plot accuracy
+    plt.subplot(1, 2, 1)
+    my_plot.plot_performance(f'{dir_name}/Test 3', label='BP', color='k', color_bar=(0, 0, 0, 0.2),
+                             edgecolor_bar=(0, 0, 0, 0.2))
+    my_plot.plot_performance(f'{dir_name}/Test 4', label='BP+Oja', color='b', color_bar=(0, 0, 1, 0.2),
                              edgecolor_bar=(0, 0, 1, 0.2))
 
-    plt.xlabel('Episodes')
+    plt.xlabel('No. training data')
     plt.ylabel('Accuracy')
     plt.yticks([0, .2, .4, .6, .8, 1])
     plt.xlim([-5, 5001])
     plt.ylim([0, 1])
-    plt.legend()
+    plt.legend(loc='lower right')
 
     sns.despine()
     plt.tight_layout()
-    plt.savefig('./online_normXavB.pdf', bbox_inches='tight')
+    plt.savefig(f'./results/{test_name}_FashionMNIST_acc.png', bbox_inches='tight')
     plt.close()
 
-    """ Table 1 """
-    _, ang = my_plot.load_data('meta_eHebb_angles', verbose=True)
+    """ FashionMNIST: activation mean """
+    plt.subplots(figsize=(16.7, 4.37))
+
+    # -- plot accuracy
+    plt.subplot(1, 2, 1)
+    my_plot.plot_multi(f'{dir_name}/Test 3', key='y_mean', label_func=lambda x: r'$y_{}$'.format(x))
+
+    plt.xlabel('No. training data')
+    plt.ylabel('Activation mean')
+    # plt.yticks([0, .2, .4, .6, .8, 1])
+    plt.xlim([-5, 5001])
+    plt.ylim([0., 1.5])
+    plt.legend(loc='lower right')
+
+    sns.despine()
+    plt.tight_layout()
+    plt.savefig(f'./results/{test_name}_FashionMNIST_BP_y_mean.png', bbox_inches='tight')
+    plt.close()
+
+    plt.subplots(figsize=(16.7, 4.37))
+
+    # -- plot accuracy
+    plt.subplot(1, 2, 1)
+    my_plot.plot_multi(f'{dir_name}/Test 4', key='y_mean', label_func=lambda x: r'$y_{}$'.format(x))
+
+    plt.xlabel('No. training data')
+    plt.ylabel('Activation mean')
+    # plt.yticks([0, .2, .4, .6, .8, 1])
+    plt.xlim([-5, 5001])
+    plt.ylim([0., 1.5])
+    plt.legend(loc='lower right')
+
+    sns.despine()
+    plt.tight_layout()
+    plt.savefig(f'./results/{test_name}_FashionMNIST_BPOja_y_mean.png', bbox_inches='tight')
+    plt.close()
+
+    """ FashionMNIST: activation std """
+    plt.subplots(figsize=(16.7, 4.37))
+
+    # -- plot accuracy
+    plt.subplot(1, 2, 1)
+    my_plot.plot_multi(f'{dir_name}/Test 3', key='y_std', label_func=lambda x: r'$y_{}$'.format(x))
+
+    plt.xlabel('No. training data')
+    plt.ylabel('Activation std')
+    # plt.yticks([0, .2, .4, .6, .8, 1])
+    plt.xlim([-5, 5001])
+    plt.ylim([0., 2.])
+    plt.legend(loc='lower right')
+
+    sns.despine()
+    plt.tight_layout()
+    plt.savefig(f'./results/{test_name}_FashionMNIST_BP_y_std.png', bbox_inches='tight')
+    plt.close()
+
+    plt.subplots(figsize=(16.7, 4.37))
+
+    # -- plot accuracy
+    plt.subplot(1, 2, 1)
+    my_plot.plot_multi(f'{dir_name}/Test 4', key='y_std', label_func=lambda x: r'$y_{}$'.format(x))
+
+    plt.xlabel('No. training data')
+    plt.ylabel('Activation std')
+    # plt.yticks([0, .2, .4, .6, .8, 1])
+    plt.xlim([-5, 5001])
+    plt.ylim([0., 2.])
+    plt.legend(loc='lower right')
+
+    sns.despine()
+    plt.tight_layout()
+    plt.savefig(f'./results/{test_name}_FashionMNIST_BPOja_y_std.png', bbox_inches='tight')
+    plt.close()
+
+    """ FashionMNIST: Oja's error """
+    plt.subplots(figsize=(16.7, 4.37))
+
+    # -- plot accuracy
+    plt.subplot(1, 2, 1)
+    my_plot.plot_multi(f'{dir_name}/Test 3', key='oja_err', label_func=lambda x: r'$w_{{{},{}}}$'.format(x, x + 1))
+
+    plt.xlabel('No. training data')
+    plt.ylabel("Oja's error")
+    # plt.yticks([0, .2, .4, .6, .8, 1])
+    plt.xlim([-5, 5001])
+    plt.ylim([0, 300])
+    plt.legend(loc='lower right')
+
+    sns.despine()
+    plt.tight_layout()
+    plt.savefig(f'./results/{test_name}_FashionMNIST_BP_oja_err.png', bbox_inches='tight')
+    plt.close()
+
+    plt.subplots(figsize=(16.7, 4.37))
+
+    # -- plot accuracy
+    plt.subplot(1, 2, 1)
+    my_plot.plot_multi(f'{dir_name}/Test 4', key='oja_err', label_func=lambda x: r'$w_{{{},{}}}$'.format(x, x + 1))
+
+    plt.xlabel('No. training data')
+    plt.ylabel("Oja's error")
+    # plt.yticks([0, .2, .4, .6, .8, 1])
+    plt.xlim([-5, 5001])
+    plt.ylim([0, 300])
+    plt.legend(loc='lower right')
+
+    sns.despine()
+    plt.tight_layout()
+    plt.savefig(f'./results/{test_name}_FashionMNIST_BPOja_oja_err.png', bbox_inches='tight')
+    plt.close()
+
+    """ FashionMNIST: orthogonality error """
+    plt.subplots(figsize=(16.7, 4.37))
+
+    # -- plot accuracy
+    plt.subplot(1, 2, 1)
+    my_plot.plot_multi(f'{dir_name}/Test 3', key='orth_err', label_func=lambda x: r'$w_{{{},{}}}$'.format(x, x + 1))
+
+    plt.xlabel('No. training data')
+    plt.ylabel('Orthogonality error')
+    # plt.yticks([0, .2, .4, .6, .8, 1])
+    plt.xlim([-5, 5001])
+    plt.ylim([0, 15])
+    plt.legend(loc='lower right')
+
+    sns.despine()
+    plt.tight_layout()
+    plt.savefig(f'./results/{test_name}_FashionMNIST_BP_orth_err.png', bbox_inches='tight')
+    plt.close()
+
+    plt.subplots(figsize=(16.7, 4.37))
+
+    # -- plot accuracy
+    plt.subplot(1, 2, 1)
+    my_plot.plot_multi(f'{dir_name}/Test 4', key='orth_err', label_func=lambda x: r'$w_{{{},{}}}$'.format(x, x + 1))
+
+    plt.xlabel('No. training data')
+    plt.ylabel('Orthogonality error')
+    # plt.yticks([0, .2, .4, .6, .8, 1])
+    plt.xlim([-5, 5001])
+    plt.ylim([0, 15])
+    plt.legend(loc='lower right')
+
+    sns.despine()
+    plt.tight_layout()
+    plt.savefig(f'./results/{test_name}_FashionMNIST_BPOja_orth_err.png', bbox_inches='tight')
+    plt.close()
 
 
 if __name__ == '__main__':
