@@ -88,7 +88,49 @@ def my_profiler(function_name='.', quit_code=True):
         print(f'\nFinished profiling {function_name} . . . . . . . . . . . . . .')
 
 
-def stats(test_loader, model, loss_func, res_dir, params, Beta, bc_idx, Theta, vec, dw_old, W0):
+def e_y_func(x, label, model, params, W, Beta):
+
+    # -- compute activations
+    y, logits = _stateless.functional_call(model, params, x)
+
+    # -- compute errors (BP)
+    e_sym = [F.softmax(logits) - F.one_hot(label, num_classes=logits.shape[1])]
+    for y_, i in zip(reversed(y), reversed(list(W))):
+        e_sym.insert(0, torch.matmul(e_sym[0], W[i]) * (1 - torch.exp(-Beta * y_)))
+
+    return e_sym, [*y, F.softmax(logits, dim=1)]
+
+
+def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc_idx, Theta, vec, dw_old, W0, x, label):
+
+    with torch.no_grad():
+        # -- compute gradient for whole dataset
+        W = {k: v for k, v in params.items() if 'fd' in k}
+        e_sym, activation = e_y_func(*next(iter(train_loader)), model, params, W, Beta)
+        for _ in range(len(train_loader)-1):
+            # -- compute activations and errors
+            e_sym_, activation_ = e_y_func(*next(iter(train_loader)), model, params, W, Beta)
+
+            # -- concatenate activations and errors
+            e_sym = [torch.cat((e1, e2)) for e1, e2 in zip(e_sym, e_sym_)]
+            activation = [torch.cat((a1, a2)) for a1, a2 in zip(activation, activation_)]
+
+        # -- compute gradients (BP update) based on the whole dataset
+        total_grad = [torch.matmul(e_post.T, y_pre) for y_pre, e_post in zip(activation, e_sym[1:])]
+
+        # -- compute the gradient based on the current training data
+        e_sym, activation = e_y_func(x, label, model, params, W, Beta)
+        batch_grad = [torch.matmul(e_post.T, y_pre) for y_pre, e_post in zip(activation, e_sym[1:])]
+
+        # -- compute the BP+Oja update based on the current training data
+        batch_oja = [torch.matmul(y_post.T, y_pre) - torch.matmul(torch.matmul(y_post.T, y_post), w)
+                     for y_pre, y_post, w in zip(activation[:-1], activation[1:], W.values())]
+        batch_BPOja = [-Theta[0] * BP - Theta[2] * Oja for BP, Oja in zip(batch_grad, batch_oja)]
+
+        # -- compute the angle between the BP (negative grad) and BP+Oja updates on the whole dataset
+        log([measure_angle(v1.flatten(), - v2.flatten()) for v1, v2 in zip(batch_BPOja, total_grad)],
+            f'{res_dir}/BP_BPOja_angle.txt')
+
     for x, label in test_loader:
 
         # -- predict
@@ -335,6 +377,9 @@ class Plot:
         label_func_w = lambda x: r'$w_{{{},{}}}$'.format(x, x + 1)
         self.plot_stats('oja_err', label_func_w, f'Distance from Oja,s solution', ylim=[0, 100])
         self.plot_stats('orth_err', label_func_w, f'Orthonormality error of weight matrices', ylim=[0, 15])
+
+        # -- Plot angle between BP (whole dataset) and BP+Oja (current batch)
+        self.plot_stats('BP_BPOja_angle', label_func_w, 'BP_BPOja_angle', ylim=[0, 110])
 
 
 def main(res_dir):
