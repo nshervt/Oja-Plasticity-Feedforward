@@ -246,8 +246,8 @@ class Train:
 
                 # -- stats
                 # todo: see if I should pass a clone of params before the update instead of params
-                loss, acc, dw = stats(self.test_loader, self.model, self.loss_func, self.res_dir, params,
-                                      self.model.Beta, bc_idx, self.Theta, self.vec, dw, W0)
+                loss, acc, dw = stats(self.test_loader, self.train_loader, self.model, self.loss_func, self.res_dir,
+                                       params, self.model.Beta, bc_idx, self.Theta, self.vec, dw, W0, x, label)
 
                 print(f'Iteration {bc_idx}: loss = {loss}, acc = {acc} ')
 
@@ -295,8 +295,8 @@ def parse_args():
     args = parser.parse_args()
 
     # -- set save directory
-    args.test_name = 'Naive_initialization'
-    test_sub_name = 'Test 18'
+    args.test_name = 'Batching_Naive_initialization'
+    test_sub_name = 'Test 2'
     args.res_dir = f'./results/{args.test_name}/{test_sub_name}/' \
         f'{datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")}_{str(randrange(40))}'
 
