@@ -8,7 +8,7 @@ import sys
 # from torchviz import make_dot
 from torch.nn import functional as F
 from torch.nn.utils import _stateless
-# from sklearn.metrics.pairwise import cosine_similarity
+from sklearn.metrics.pairwise import cosine_similarity
 from scipy.stats import kurtosis, skew
 from contextlib import contextmanager
 
@@ -99,8 +99,9 @@ def e_y_func(x, label, model, params, W, Beta):
 
     return e_sym, [*y, F.softmax(logits, dim=1)]
 
-
-def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc_idx, Theta, vec, dw_old, W0, x, label):
+def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc_idx, Theta, vec, fbk, dw_old, W0, x,
+           label):
+    """ batching test
     with torch.no_grad():
         # -- compute gradient for whole dataset
         W = {k: v for k, v in params.items() if 'fd' in k}
@@ -128,6 +129,7 @@ def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc
         # -- compute the angle between the BP (negative grad) and BP+Oja updates on the whole dataset
         log([measure_angle(v1.flatten(), - v2.flatten()) for v1, v2 in zip(batch_BPOja, total_grad)],
             f'{res_dir}/BP_BPOja_angle.txt')
+    """
 
     for x, label in test_loader:
 
@@ -211,6 +213,44 @@ def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc
             activation = [*y, F.softmax(logits, dim=1)]
             log([((torch.matmul(activation[i], w.T) - torch.matmul(torch.matmul(activation[i+1], w), w.T)).norm(dim=1) ** 2).mean()
                  for i, w in enumerate(W.values())], f'{res_dir}/oja_err.txt')
+
+            """
+               Weight updates
+            
+            Compute the weight updates for all layers based on each test mini-batch (size=1).
+            """
+            # -- compute gradient/psuedo updates
+            if fbk == 'fix':
+                w_update = [
+                    torch.stack([torch.matmul(e_.unsqueeze(dim=0).T, y_.unsqueeze(dim=0)) for e_, y_ in zip(e_post, y_pre)])
+                    for e_post, y_pre in zip(e[1:], y)]
+            elif fbk == 'sym':
+                w_update = [
+                    torch.stack([torch.matmul(e_.unsqueeze(dim=0).T, y_.unsqueeze(dim=0)) for e_, y_ in zip(e_post, y_pre)])
+                    for e_post, y_pre in zip(e_sym[1:], y)]
+
+            # -- Oja's rule
+            if '9' in vec:
+                oja = [torch.stack([torch.matmul(y_post_.unsqueeze(dim=0).T, y_pre_.unsqueeze(dim=0)) -
+                                    torch.matmul(torch.matmul(y_post_.unsqueeze(dim=0).T, y_post_.unsqueeze(dim=0)), w)
+                                    for y_pre_, y_post_ in zip(y_pre, y_post)])
+                       for y_pre, y_post, w in zip(y, [*y[1:], F.softmax(logits, dim=1)], W.values())]
+
+                w_update = [- Theta[0] * dw_ - Theta[2] * oja_ for dw_, oja_ in zip(w_update, oja)]
+
+    """
+        Confusion
+    
+    Compute the confusion measure at the current iteration.
+    """
+    with torch.no_grad():
+        confusion = []
+        for dw_ in w_update:
+            confusion.append(torch.tensor(cosine_similarity(dw_.reshape(len(x), -1), dw_.reshape(len(x), -1))).flatten())
+
+        # -- compute min
+        log([torch.min(c_) for c_ in confusion], f'{res_dir}/confusion_min.txt')
+        log([torch.mean(c_) for c_ in confusion], f'{res_dir}/confusion_avg.txt')
 
     return loss, acc, dw_old  # fixme: return dw
 
@@ -376,8 +416,14 @@ class Plot:
         self.plot_stats('oja_err', label_func_w, f'Distance from Oja,s solution', ylim=[0, 100])
         self.plot_stats('orth_err', label_func_w, f'Orthonormality error of weight matrices', ylim=[0, 15])
 
+        """ batching test
         # -- Plot angle between BP (whole dataset) and BP+Oja (current batch)
         self.plot_stats('BP_BPOja_angle', label_func_w, 'BP_BPOja_angle', ylim=[0, 110])
+        """
+
+        # -- confusion
+        self.plot_stats('confusion_min', label_func_w, f'confusion_min', ylim=None)
+        self.plot_stats('confusion_avg', label_func_w, f'confusion_avg', ylim=None)
 
 
 def main(res_dir):
