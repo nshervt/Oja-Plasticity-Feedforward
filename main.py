@@ -303,9 +303,9 @@ def parse_args():
     args = parser.parse_args()
 
     # -- set save directory
-    args.test_name = 'Confusion_Vanishing_gradients'
-    test_sub_name = 'Test 2'
-    args.res_dir = f'./results/{args.test_name}/{test_sub_name}/' \
+    parser.add_argument('--test_name', type=str, default='', help='.')
+    parser.add_argument('--test_sub_name', type=str, default='', help='.')
+    args.res_dir = f'./results/{args.test_name}/{args.test_sub_name}/' \
         f'{datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")}_{str(randrange(40))}'
 
     return check_args(args)
