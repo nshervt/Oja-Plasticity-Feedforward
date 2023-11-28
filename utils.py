@@ -213,8 +213,8 @@ def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc
             Measure deviation from the stable solution of the Oja's rule.
             """
             activation = [*y, F.softmax(logits, dim=1)]
-            log([((torch.matmul(activation[i], w.T) - torch.matmul(torch.matmul(activation[i+1], w), w.T)).norm(dim=1) ** 2).mean()
-                 for i, w in enumerate(W.values())], f'{res_dir}/oja_err.txt')
+            log([((torch.matmul(activation[i], w.T) - torch.matmul(torch.matmul(activation[i + 1], w), w.T)).norm(dim=1)
+                  ** 2).mean() for i, w in enumerate(W.values())], f'{res_dir}/oja_err.txt')
 
             """
                    Weight updates
@@ -223,13 +223,11 @@ def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc
                """
             # -- compute gradient/psuedo updates
             if fbk == 'fix':
-                w_update = [
-                    torch.stack([torch.matmul(e_.unsqueeze(dim=0).T, y_.unsqueeze(dim=0)) for e_, y_ in zip(e_post, y_pre)])
-                    for e_post, y_pre in zip(e[1:], y)]
+                w_update = [torch.stack([torch.matmul(e_.unsqueeze(dim=0).T, y_.unsqueeze(dim=0)) for e_, y_ in
+                                         zip(e_post, y_pre)]) for e_post, y_pre in zip(e[1:], y)]
             elif fbk == 'sym':
-                w_update = [
-                    torch.stack([torch.matmul(e_.unsqueeze(dim=0).T, y_.unsqueeze(dim=0)) for e_, y_ in zip(e_post, y_pre)])
-                    for e_post, y_pre in zip(e_sym[1:], y)]
+                w_update = [torch.stack([torch.matmul(e_.unsqueeze(dim=0).T, y_.unsqueeze(dim=0)) for e_, y_ in
+                                         zip(e_post, y_pre)]) for e_post, y_pre in zip(e_sym[1:], y)]
 
             # -- Oja's rule
             if '9' in vec:
@@ -240,6 +238,8 @@ def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc
 
                 w_update = [- Theta[0] * dw_ - Theta[2] * oja_ for dw_, oja_ in zip(w_update, oja)]
 
+            log([dw_.norm(dim=(1, 2)).mean() for dw_ in w_update], f'{res_dir}/dw_norm.txt')
+
     """
         Confusion
     
@@ -248,7 +248,8 @@ def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc
     with torch.no_grad():
         confusion = []
         for dw_ in w_update:
-            confusion.append(torch.tensor(cosine_similarity(dw_.reshape(len(x), -1), dw_.reshape(len(x), -1))).flatten())
+            confusion.append(torch.tensor(cosine_similarity(dw_.reshape(len(x), -1),
+                                                            dw_.reshape(len(x), -1))).flatten())
 
         # -- compute min
         log([torch.min(c_) for c_ in confusion], f'{res_dir}/confusion_min.txt')
@@ -413,8 +414,11 @@ class Plot:
 
         self.plot_stats(f'e_{stat}', label_func_e, f'{stat} of error signals')
 
-        # -- Plot orthonormality and Oja's error
+        # -- weight stats
         label_func_w = lambda x: r'$w_{{{},{}}}$'.format(x, x + 1)
+        self.plot_stats('dw_norm', label_func_w, 'Norm of weights.', ylim=None)
+
+        # -- Plot orthonormality and Oja's error
         self.plot_stats('oja_err', label_func_w, f'Distance from Oja,s solution', ylim=[0, 100])
         self.plot_stats('orth_err', label_func_w, f'Orthonormality error of weight matrices', ylim=[0, 15])
 
@@ -426,6 +430,7 @@ class Plot:
         # -- confusion
         self.plot_stats('confusion_min', label_func_w, f'confusion_min', ylim=None)
         self.plot_stats('confusion_avg', label_func_w, f'confusion_avg', ylim=None)
+
 
 def main(res_dir):
     plot = Plot(res_dir)
@@ -439,11 +444,6 @@ if __name__ == '__main__':
 
     # tests.append('Stiefel/2023-08-07_17-57-01_39')
     # tests.append('Stiefel/2023-08-07_17-57-07_7')
-    tests.append('Singular_value/2023-09-29_19-01-36_30')
-    tests.append('Singular_value/2023-09-29_19-03-17_5')
-
-    # tests.append('Singular_value/2023-09-29_13-52-50_32')
-    # tests.append('Singular_value/2023-09-29_14-10-30_22')
 
     for test_dir in tests:
         main(f'{res_dir}/{test_dir}')
