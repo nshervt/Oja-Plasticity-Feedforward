@@ -214,8 +214,8 @@ def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc
             Measure deviation from the stable solution of the Oja's rule.
             """
             activation = [*y, F.softmax(logits, dim=1)]
-            log([((torch.matmul(activation[i], w.T) - torch.matmul(torch.matmul(activation[i+1], w), w.T)).norm(dim=1) ** 2).mean()
-                 for i, w in enumerate(W.values())], f'{res_dir}/oja_err.txt')
+            log([((torch.matmul(activation[i], w.T) - torch.matmul(torch.matmul(activation[i+1], w), w.T)).norm(dim=1)
+                  ** 2).mean() for i, w in enumerate(W.values())], f'{res_dir}/oja_err.txt')
 
             """
                 Weight updates
@@ -224,9 +224,11 @@ def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc
             """
             # -- compute gradient/psuedo updates
             if fbk == 'fix':
-                w_update = [torch.stack([torch.matmul(e_.unsqueeze(dim=0).T, y_.unsqueeze(dim=0)) for e_, y_ in zip(e_post, y_pre)]) for e_post, y_pre in zip(e[1:], y)]
+                w_update = [torch.stack([torch.matmul(e_.unsqueeze(dim=0).T, y_.unsqueeze(dim=0)) for e_, y_ in
+                                         zip(e_post, y_pre)]) for e_post, y_pre in zip(e[1:], y)]
             elif fbk == 'sym':
-                w_update = [torch.stack([torch.matmul(e_.unsqueeze(dim=0).T, y_.unsqueeze(dim=0)) for e_, y_ in zip(e_post, y_pre)]) for e_post, y_pre in zip(e_sym[1:], y)]
+                w_update = [torch.stack([torch.matmul(e_.unsqueeze(dim=0).T, y_.unsqueeze(dim=0)) for e_, y_ in
+                                         zip(e_post, y_pre)]) for e_post, y_pre in zip(e_sym[1:], y)]
 
             # -- Oja's rule
             if '9' in vec:
@@ -236,6 +238,8 @@ def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc
                        for y_pre, y_post, w in zip(y, [*y[1:], F.softmax(logits, dim=1)], W.values())]
 
                 w_update = [- Theta[0] * dw_ - Theta[2] * oja_ for dw_, oja_ in zip(w_update, oja)]
+
+            log([dw_.norm(dim=(1, 2)).mean() for dw_ in w_update], f'{res_dir}/dw_norm.txt')
 
     """
         Confusion
@@ -410,8 +414,11 @@ class Plot:
 
         self.plot_stats(f'e_{stat}', label_func_e, f'{stat} of error signals')
 
-        # -- Plot orthonormality and Oja's error
+        # -- weight stats
         label_func_w = lambda x: r'$w_{{{},{}}}$'.format(x, x + 1)
+        self.plot_stats('dw_norm', label_func_w, 'Norm of weights.', ylim=None)
+
+        # -- Plot orthonormality and Oja's error
         self.plot_stats('oja_err', label_func_w, f'Distance from Oja,s solution', ylim=[0, 100])
         self.plot_stats('orth_err', label_func_w, f'Orthonormality error of weight matrices', ylim=[0, 15])
 
