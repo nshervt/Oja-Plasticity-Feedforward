@@ -300,11 +300,12 @@ def parse_args():
     # -- set plasticity params
     parser.add_argument('--Theta', nargs='*', default=[0.01], help='Plasticity hyper-parameters.')
 
-    args = parser.parse_args()
-
     # -- set save directory
     parser.add_argument('--test_name', type=str, default='', help='.')
     parser.add_argument('--test_sub_name', type=str, default='', help='.')
+
+    args = parser.parse_args()
+
     args.res_dir = f'./results/{args.test_name}/{args.test_sub_name}/' \
         f'{datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")}_{str(randrange(80))}'
 
