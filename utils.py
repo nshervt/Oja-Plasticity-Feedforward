@@ -247,13 +247,19 @@ def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc
     """
     with torch.no_grad():
         confusion = []
-        for dw_ in w_update:
-            confusion.append(torch.tensor(cosine_similarity(dw_.reshape(len(x), -1),
-                                                            dw_.reshape(len(x), -1))).flatten())
+        for i, dw_ in enumerate(w_update):
+            # -- compute pairwise cosine similarities
+            a = torch.tensor(cosine_similarity(dw_.reshape(len(x), -1), dw_.reshape(len(x), -1)))
+
+            # -- store upper triangular elements
+            confusion.append(torch.tensor([a[j, k] for j in range(a.shape[0]) for k in range(j+1, a.shape[1])]))
+
+            # -- store cosine similarities
+            log(confusion[-1], f'{res_dir}/conf_l{i+1}.txt')
 
         # -- compute min
-        log([torch.min(c_) for c_ in confusion], f'{res_dir}/confusion_min.txt')
-        log([torch.mean(c_) for c_ in confusion], f'{res_dir}/confusion_avg.txt')
+        log([torch.min(c_) for c_ in confusion], f'{res_dir}/conf_min.txt')
+        log([torch.mean(c_) for c_ in confusion], f'{res_dir}/conf_avg.txt')
 
     return loss, acc, dw_old  # fixme: return dw
 
@@ -428,8 +434,8 @@ class Plot:
         """
 
         # -- confusion
-        self.plot_stats('confusion_min', label_func_w, f'confusion_min', ylim=None)
-        self.plot_stats('confusion_avg', label_func_w, f'confusion_avg', ylim=None)
+        self.plot_stats('conf_min', label_func_w, f'Confusion (minimum)', ylim=None)
+        self.plot_stats('conf_avg', label_func_w, f'Confusion (average)', ylim=None)
 
 
 def main(res_dir):
