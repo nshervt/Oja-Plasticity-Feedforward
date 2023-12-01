@@ -110,6 +110,27 @@ class Plot:
         plt.savefig(f'./results/{fig_name}', bbox_inches='tight')
         plt.close()
 
+    def plot_dist(self, test_dir, fig_name, layers=5, label_func=None):
+        plt.figure()
+        for i in range(layers):
+            # -- load data
+            res = self.load_data(test_dir, key=f'conf_l{i + 1}')[:, -1, :].flatten()
+
+            # -- plot distribution
+            sns.kdeplot(res, shade=True, alpha=0.2, label=label_func(i), linewidth=3)
+
+        # -- plot settings
+        plt.xlabel('Confusion')
+        plt.ylabel('Density')
+        plt.ylim([-0.01, 12])
+        plt.xlim([-1.2, 1.2])
+        plt.legend()
+
+        sns.despine()
+        plt.tight_layout()
+        plt.savefig(f'./results/{fig_name}', bbox_inches='tight')
+        plt.close()
+
 
 def main():
     # -- plot setting
@@ -198,6 +219,16 @@ def main():
                        label_func=lambda x: r'$w_{{{},{}}}$'.format(x, x + 1), ylabel='Weight update norm', ylim=[0., 7])
     my_plot.plot_multi(test_dir=f'{dir_name}/Test_4', key='dw_norm', fig_name=f'{test_name}_FashionMNIST_BPOja_dw_norm.png',
                        label_func=lambda x: r'$w_{{{},{}}}$'.format(x, x + 1), ylabel='Weight update norm', ylim=[0., 7])
+
+    """ Confusion distribution """
+    my_plot.plot_dist(test_dir=f'{dir_name}/Test_1', fig_name=f'{test_name}_MNIST_BP_conf_dist.png', layers=5,
+                      label_func=lambda x: r'$w_{{{},{}}}$'.format(x, x + 1))
+    my_plot.plot_dist(test_dir=f'{dir_name}/Test_2', fig_name=f'{test_name}_MNIST_BPOja_conf_dist.png', layers=5,
+                      label_func=lambda x: r'$w_{{{},{}}}$'.format(x, x + 1))
+    my_plot.plot_dist(test_dir=f'{dir_name}/Test_3', fig_name=f'{test_name}_FashionMNIST_BP_conf_dist.png', layers=5,
+                      label_func=lambda x: r'$w_{{{},{}}}$'.format(x, x + 1))
+    my_plot.plot_dist(test_dir=f'{dir_name}/Test_4', fig_name=f'{test_name}_FashionMNIST_BPOja_conf_dist.png', layers=5,
+                      label_func=lambda x: r'$w_{{{},{}}}$'.format(x, x + 1))
 
 
 if __name__ == '__main__':
