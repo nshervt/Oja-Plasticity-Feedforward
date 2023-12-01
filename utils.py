@@ -248,6 +248,7 @@ def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc
                 log([dw_.var(dim=(1, 2)).mean().item() for dw_ in w_update], f'{res_dir}/dw_var.txt')
                 log([dw_.norm(dim=(1, 2)).mean().item() for dw_ in w_update], f'{res_dir}/dw_norm.txt')
                 log([dw_.std(dim=(1, 2)).mean().item() for dw_ in w_update], f'{res_dir}/dw_std.txt')
+
     """
         Confusion
     
