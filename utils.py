@@ -101,7 +101,7 @@ def e_y_func(x, label, model, params, W, Beta):
 
 
 def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc_idx, Theta, vec, fbk, dw_old, W0, x,
-          label):
+          label, save_dist):
     """ batching test
     with torch.no_grad():
         # -- compute gradient for whole dataset
@@ -264,7 +264,8 @@ def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc
             confusion.append(torch.tensor([a[j, k] for j in range(a.shape[0]) for k in range(j+1, a.shape[1])]))
 
             # -- store cosine similarities
-            log(confusion[-1], f'{res_dir}/conf_l{i+1}.txt')
+            if save_dist:
+                log(confusion[-1], f'{res_dir}/conf_l{i+1}.txt')
 
         # -- compute min
         log([torch.min(c_) for c_ in confusion], f'{res_dir}/conf_min.txt')
