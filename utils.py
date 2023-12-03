@@ -230,10 +230,10 @@ def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc
                                          zip(e_post, y_pre)]) for e_post, y_pre in zip(e_sym[1:], y)]
 
             # -- store mean, std, and norm of weight grads
-            log([w_.mean(dim=(1, 2)).mean().item() for w_ in w_update], f'{res_dir}/wgrad_mean.txt')
-            log([w_.var(dim=(1, 2)).mean().item() for w_ in w_update], f'{res_dir}/wgrad_var.txt')
-            log([w_.norm(dim=(1, 2)).mean().item() for w_ in w_update], f'{res_dir}/wgrad_norm.txt')
-            log([w_.std(dim=(1, 2)).mean().item() for w_ in w_update], f'{res_dir}/wgrad_std.txt')
+            log([(- Theta[0] * w_).mean(dim=(1, 2)).mean().item() for w_ in w_update], f'{res_dir}/wgrad_mean.txt')
+            log([(- Theta[0] * w_).var(dim=(1, 2)).mean().item() for w_ in w_update], f'{res_dir}/wgrad_var.txt')
+            log([(- Theta[0] * w_).norm(dim=(1, 2)).mean().item() for w_ in w_update], f'{res_dir}/wgrad_norm.txt')
+            log([(- Theta[0] * w_).std(dim=(1, 2)).mean().item() for w_ in w_update], f'{res_dir}/wgrad_std.txt')
 
             # -- Oja's rule
             if '9' in vec:
