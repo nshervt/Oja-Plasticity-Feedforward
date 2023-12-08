@@ -103,6 +103,9 @@ def e_y_func(x, label, model, params, W, Beta):
 
 def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc_idx, Theta, vec, fbk, x, label,
           save_dist):
+    """
+        Compute statistics for the meta-learning model.
+    """
 
     """ batching test
     with torch.no_grad():
