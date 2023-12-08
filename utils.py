@@ -101,8 +101,8 @@ def e_y_func(x, label, model, params, W, Beta):
     return e_sym, [*y, F.softmax(logits, dim=1)]
 
 
-def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc_idx, Theta, vec, fbk, dw_old, W0, x,
-          label, save_dist):
+def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc_idx, Theta, vec, fbk, x, label,
+          save_dist):
 
     """ batching test
     with torch.no_grad():
@@ -273,7 +273,7 @@ def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc
         log([torch.min(c_) for c_ in confusion], f'{res_dir}/conf_min.txt')
         log([torch.mean(c_) for c_ in confusion], f'{res_dir}/conf_avg.txt')
 
-    return loss, acc, dw_old  # fixme: return dw
+    return loss, acc
 
 
 class Plot:
