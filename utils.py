@@ -107,7 +107,10 @@ def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc
         Compute statistics for the meta-learning model.
     """
 
-    """ batching test
+    '''
+    """ 
+        batching test
+    """
     with torch.no_grad():
         # -- compute gradient for whole dataset
         W = {k: v for k, v in params.items() if 'fd' in k}
@@ -135,7 +138,7 @@ def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc
         # -- compute the angle between the BP (negative grad) and BP+Oja updates on the whole dataset
         log([measure_angle(v1.flatten(), - v2.flatten()) for v1, v2 in zip(batch_BPOja, total_grad)],
             f'{res_dir}/BP_BPOja_angle.txt')
-    """
+    '''
 
     for x, label in test_loader:
 
@@ -253,7 +256,8 @@ def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc
                 log([dw_.var(dim=(1, 2)).mean().item() for dw_ in w_update], f'{res_dir}/dw_var.txt')
                 log([dw_.norm(dim=(1, 2)).mean().item() for dw_ in w_update], f'{res_dir}/dw_norm.txt')
                 log([dw_.std(dim=(1, 2)).mean().item() for dw_ in w_update], f'{res_dir}/dw_std.txt')
-
+        '''
+    '''
     """
         Confusion
         
@@ -275,6 +279,7 @@ def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc
         # -- compute min
         log([torch.min(c_) for c_ in confusion], f'{res_dir}/conf_min.txt')
         log([torch.mean(c_) for c_ in confusion], f'{res_dir}/conf_avg.txt')
+    '''
 
     return loss, acc
 
@@ -424,6 +429,7 @@ class Plot:
         self.loss()
         self.accuracy()
 
+        '''
         for stat in ['mean', 'var', 'skew', 'kurt', 'norm', 'std']:
             # -- activation stats
             label_func = lambda x: r'$y_{}$'.format(x)
@@ -451,6 +457,7 @@ class Plot:
         # -- confusion
         self.plot_stats('conf_min', label_func_w, f'Confusion (minimum)', ylim=None)
         self.plot_stats('conf_avg', label_func_w, f'Confusion (average)', ylim=None)
+        '''
 
 
 def main(res_dir):
