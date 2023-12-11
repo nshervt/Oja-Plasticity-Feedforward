@@ -12,7 +12,6 @@ np.random.seed(3)
 
 class Plot:
     def __init__(self, res_dir, data_dir='./plot data'):
-
         self.res_dir = res_dir
         self.data_dir = data_dir
 
@@ -94,7 +93,7 @@ class Plot:
         plt.subplots(figsize=figsize)
         plt.subplot(1, 2, 1)
         colors = sns.color_palette('muted', n_colors=res.shape[2])
-        for i in range(1, res.shape[2] - 1) if key in ['y_mean', 'y_std'] else range(res.shape[2] - 1):
+        for i in range(res.shape[2]) if key in ['e_norm', 'e_mean', 'e_std'] else range(res.shape[2] - 1):
             plt.plot(range(res.shape[1]), quants[1, :, i], color=colors[i], label=label_func(i))
 
         # -- plot setting
@@ -103,7 +102,7 @@ class Plot:
 
         plt.xlim(xlim)
         plt.ylim(ylim)
-        plt.legend(loc=legend_loc)
+        plt.legend(loc=legend_loc, ncol=int(np.ceil(res.shape[2]/5)), framealpha=0.3)
 
         sns.despine()
         plt.tight_layout()
@@ -114,7 +113,7 @@ class Plot:
         plt.figure()
         for i in range(layers):
             # -- load data
-            res = self.load_data(test_dir, key=f'conf_l{i + 1}')[:, -1, :].flatten()
+            res = self.load_data(test_dir, key=f'conf_l{i + 1}').flatten()
 
             # -- plot distribution
             sns.kdeplot(res, shade=True, alpha=0.2, label=label_func(i), linewidth=3)
@@ -124,7 +123,7 @@ class Plot:
         plt.ylabel('Density')
         plt.ylim([-0.01, 12])
         plt.xlim([-1.2, 1.2])
-        plt.legend()
+        plt.legend(ncol=int(np.ceil(layers/5)), framealpha=0.3)
 
         sns.despine()
         plt.tight_layout()
@@ -137,12 +136,38 @@ def main():
     sns.set(context='paper', style='white', font_scale=1.85, rc={"lines.linewidth": 2.0})
     sns.set_palette('muted')
 
+    # -- tests: 'Baseline', 'Weight_transport', 'Vanishing_gradients', 'Naive_initialization'
+    dir_name = 'Weight_transport'
+    test_name = dir_name
     my_plot = Plot('./results')
-    dir_name = 'Confusion_dist_Naive_initialization'
-    # 'Baseline_crc', 'Weight_transport_crc', 'Vanishing_gradients_crc', 'Naive_initialization_crc'
-    test_name = dir_name[15:]
 
-    """ MNIST: accuracy """
+    if dir_name in ['Baseline', 'Weight_transport', 'Naive_initialization']:
+        L = 5
+    elif dir_name == 'Vanishing_gradients':
+        L = 10
+
+    # -- label functions
+    y_label_func = lambda x: r'$y_{}$'.format(x)
+    w_label_func = lambda x: r'$w_{{{},{}}}$'.format(x, x+1)
+    e_label_func = lambda x: rf'$e_{{{x}}}$'
+
+    # -- stats to be plotted
+    stats = {
+        'y_mean': ['Activation mean', y_label_func, [0., 1.5]],  # activation mean
+        'y_std': ['Activation std', y_label_func, [0., 2.]],  # activation std
+        'oja_err': ["Oja's error", w_label_func, [0., 300]],  # Oja's error
+        'orth_err': ['Orthogonality error', w_label_func, [0., 15]],  # orthogonality error
+        'conf_avg': ['Confusion average', w_label_func, [-1., 1.]],  # confusion average
+        'conf_min': ['Confusion minimum', w_label_func, [-1., 1.]],  # confusion minimum
+        'e_mean': ['Activation gradient (error) mean', e_label_func, [-0.006, 0.012]],  # activation gradient (error) mean
+        'e_std': ['Activation gradient (error) std', e_label_func, [-0.01, 0.12]],  # activation gradient (error) std
+        'e_norm': ['Activation gradient (error) norm', e_label_func, [-0.01, 0.9]],  # activation gradient (error) norm
+        'wgrad_mean': ['Weight gradient mean', w_label_func, [-0.0001, 0.0001]],  # weight gradient mean
+        'wgrad_std': ['Weight gradient std', w_label_func, [-0.000001, 0.0015]],  # weight gradient std
+        'wgrad_norm': ['Weight gradient norm', w_label_func, [-0.001, 0.2]],  # weight gradient norm
+    }
+
+    # -- plot accuracy
     my_plot.plot_performance([f'{dir_name}/Test_1', f'{dir_name}/Test_2'], label=['BP', 'BP+Oja'], color=['k', 'b'],
                              color_bar=[(0, 0, 0, 0.2), (0, 0, 1, 0.2)], edgecolor_bar=[(0, 0, 0, 0.2), (0, 0, 1, 0.2)],
                              fig_name=f'{test_name}_MNIST_acc.png')
@@ -150,85 +175,16 @@ def main():
                              color_bar=[(0, 0, 0, 0.2), (0, 0, 1, 0.2)], edgecolor_bar=[(0, 0, 0, 0.2), (0, 0, 1, 0.2)],
                              fig_name=f'{test_name}_FashionMNIST_acc.png')
 
-    """ activation mean """
-    my_plot.plot_multi(test_dir=f'{dir_name}/Test_1', key='y_mean', fig_name=f'{test_name}_MNIST_BP_y_mean.png',
-                       label_func=lambda x: r'$y_{}$'.format(x), ylabel='Activation mean', ylim=[0., 1.5])
-    my_plot.plot_multi(test_dir=f'{dir_name}/Test_2', key='y_mean', fig_name=f'{test_name}_MNIST_BPOja_y_mean.png',
-                       label_func=lambda x: r'$y_{}$'.format(x), ylabel='Activation mean', ylim=[0., 1.5])
-    my_plot.plot_multi(test_dir=f'{dir_name}/Test_3', key='y_mean', fig_name=f'{test_name}_FashionMNIST_BP_y_mean.png',
-                       label_func=lambda x: r'$y_{}$'.format(x), ylabel='Activation mean', ylim=[0., 1.5])
-    my_plot.plot_multi(test_dir=f'{dir_name}/Test_4', key='y_mean', fig_name=f'{test_name}_FashionMNIST_BPOja_y_mean.png',
-                       label_func=lambda x: r'$y_{}$'.format(x), ylabel='Activation mean', ylim=[0., 1.5])
+    for i, test_desc in enumerate(['MNIST_BP', 'MNIST_BPOja', 'FashionMNIST_BP', 'FashionMNIST_BPOja']):
 
-    """ activation std """
-    my_plot.plot_multi(test_dir=f'{dir_name}/Test_1', key='y_std', fig_name=f'{test_name}_MNIST_BP_y_std.png',
-                       label_func=lambda x: r'$y_{}$'.format(x), ylabel='Activation std', ylim=[0., 1.5])
-    my_plot.plot_multi(test_dir=f'{dir_name}/Test_2', key='y_std', fig_name=f'{test_name}_MNIST_BPOja_y_std.png',
-                       label_func=lambda x: r'$y_{}$'.format(x), ylabel='Activation std', ylim=[0., 1.5])
-    my_plot.plot_multi(test_dir=f'{dir_name}/Test_3', key='y_std', fig_name=f'{test_name}_FashionMNIST_BP_y_std.png',
-                       label_func=lambda x: r'$y_{}$'.format(x), ylabel='Activation std', ylim=[0., 2.])
-    my_plot.plot_multi(test_dir=f'{dir_name}/Test_4', key='y_std', fig_name=f'{test_name}_FashionMNIST_BPOja_y_std.png',
-                       label_func=lambda x: r'$y_{}$'.format(x), ylabel='Activation std', ylim=[0., 2.])
+        # -- plot stats
+        for key, (title, label_func, ylim) in stats.items():
+            my_plot.plot_multi(test_dir=f'{dir_name}/Test_{i+1}', key=key, fig_name=f'{test_name}_{test_desc}_{key}.png',
+                               label_func=label_func, ylabel=title, ylim=ylim)
 
-    """ Oja's error """
-    my_plot.plot_multi(test_dir=f'{dir_name}/Test_1', key='oja_err', fig_name=f'{test_name}_MNIST_BP_oja_err.png',
-                       label_func=lambda x: r'$w_{{{},{}}}$'.format(x, x + 1), ylabel="Oja's error", ylim=[0., 200])
-    my_plot.plot_multi(test_dir=f'{dir_name}/Test_2', key='oja_err', fig_name=f'{test_name}_MNIST_BPOja_oja_err.png',
-                       label_func=lambda x: r'$w_{{{},{}}}$'.format(x, x + 1), ylabel="Oja's error", ylim=[0., 200])
-    my_plot.plot_multi(test_dir=f'{dir_name}/Test_3', key='oja_err', fig_name=f'{test_name}_FashionMNIST_BP_oja_err.png',
-                       label_func=lambda x: r'$w_{{{},{}}}$'.format(x, x + 1), ylabel="Oja's error", ylim=[0., 300])
-    my_plot.plot_multi(test_dir=f'{dir_name}/Test_4', key='oja_err', fig_name=f'{test_name}_FashionMNIST_BPOja_oja_err.png',
-                       label_func=lambda x: r'$w_{{{},{}}}$'.format(x, x + 1), ylabel="Oja's error", ylim=[0., 300])
-
-    """ orthogonality error """
-    my_plot.plot_multi(test_dir=f'{dir_name}/Test_1', key='orth_err', fig_name=f'{test_name}_MNIST_BP_orth_err.png',
-                       label_func=lambda x: r'$w_{{{},{}}}$'.format(x, x + 1), ylabel='Orthogonality error', ylim=[0., 15])
-    my_plot.plot_multi(test_dir=f'{dir_name}/Test_2', key='orth_err', fig_name=f'{test_name}_MNIST_BPOja_orth_err.png',
-                       label_func=lambda x: r'$w_{{{},{}}}$'.format(x, x + 1), ylabel='Orthogonality error', ylim=[0, 15])
-    my_plot.plot_multi(test_dir=f'{dir_name}/Test_3', key='orth_err', fig_name=f'{test_name}_FashionMNIST_BP_orth_err.png',
-                       label_func=lambda x: r'$w_{{{},{}}}$'.format(x, x + 1), ylabel='Orthogonality error', ylim=[0., 15])
-    my_plot.plot_multi(test_dir=f'{dir_name}/Test_4', key='orth_err', fig_name=f'{test_name}_FashionMNIST_BPOja_orth_err.png',
-                       label_func=lambda x: r'$w_{{{},{}}}$'.format(x, x + 1), ylabel='Orthogonality error', ylim=[0., 15])
-
-    """ Confusion average """
-    my_plot.plot_multi(test_dir=f'{dir_name}/Test_1', key='conf_avg', fig_name=f'{test_name}_MNIST_BP_conf_avg.png',
-                       label_func=lambda x: r'$w_{{{},{}}}$'.format(x, x + 1), ylabel='Confusion average', ylim=[-1., 1.])
-    my_plot.plot_multi(test_dir=f'{dir_name}/Test_2', key='conf_avg', fig_name=f'{test_name}_MNIST_BPOja_conf_avg.png',
-                       label_func=lambda x: r'$w_{{{},{}}}$'.format(x, x + 1), ylabel='Confusion average', ylim=[-1., 1.])
-    my_plot.plot_multi(test_dir=f'{dir_name}/Test_3', key='conf_avg', fig_name=f'{test_name}_FashionMNIST_BP_conf_avg.png',
-                       label_func=lambda x: r'$w_{{{},{}}}$'.format(x, x + 1), ylabel='Confusion average', ylim=[-1., 1.])
-    my_plot.plot_multi(test_dir=f'{dir_name}/Test_4', key='conf_avg', fig_name=f'{test_name}_FashionMNIST_BPOja_conf_avg.png',
-                       label_func=lambda x: r'$w_{{{},{}}}$'.format(x, x + 1), ylabel='Confusion average', ylim=[-1., 1.])
-
-    """ Confusion minimum """
-    my_plot.plot_multi(test_dir=f'{dir_name}/Test_1', key='conf_min', fig_name=f'{test_name}_MNIST_BP_conf_min.png',
-                       label_func=lambda x: r'$w_{{{},{}}}$'.format(x, x + 1), ylabel='Confusion minimum', ylim=[-1., 1.])
-    my_plot.plot_multi(test_dir=f'{dir_name}/Test_2', key='conf_min', fig_name=f'{test_name}_MNIST_BPOja_conf_min.png',
-                       label_func=lambda x: r'$w_{{{},{}}}$'.format(x, x + 1), ylabel='Confusion minimum', ylim=[-1., 1.])
-    my_plot.plot_multi(test_dir=f'{dir_name}/Test_3', key='conf_min', fig_name=f'{test_name}_FashionMNIST_BP_conf_min.png',
-                       label_func=lambda x: r'$w_{{{},{}}}$'.format(x, x + 1), ylabel='Confusion minimum', ylim=[-1., 1.])
-    my_plot.plot_multi(test_dir=f'{dir_name}/Test_4', key='conf_min', fig_name=f'{test_name}_FashionMNIST_BPOja_conf_min.png',
-                       label_func=lambda x: r'$w_{{{},{}}}$'.format(x, x + 1), ylabel='Confusion minimum', ylim=[-1., 1.])
-
-    """ Weight update norm """
-    my_plot.plot_multi(test_dir=f'{dir_name}/Test_1', key='dw_norm', fig_name=f'{test_name}_MNIST_BP_dw_norm.png',
-                       label_func=lambda x: r'$w_{{{},{}}}$'.format(x, x + 1), ylabel='Weight update norm', ylim=[0., 7])
-    my_plot.plot_multi(test_dir=f'{dir_name}/Test_2', key='dw_norm', fig_name=f'{test_name}_MNIST_BPOja_dw_norm.png',
-                       label_func=lambda x: r'$w_{{{},{}}}$'.format(x, x + 1), ylabel='Weight update norm', ylim=[0., 7])
-    my_plot.plot_multi(test_dir=f'{dir_name}/Test_3', key='dw_norm', fig_name=f'{test_name}_FashionMNIST_BP_dw_norm.png',
-                       label_func=lambda x: r'$w_{{{},{}}}$'.format(x, x + 1), ylabel='Weight update norm', ylim=[0., 7])
-    my_plot.plot_multi(test_dir=f'{dir_name}/Test_4', key='dw_norm', fig_name=f'{test_name}_FashionMNIST_BPOja_dw_norm.png',
-                       label_func=lambda x: r'$w_{{{},{}}}$'.format(x, x + 1), ylabel='Weight update norm', ylim=[0., 7])
-
-    """ Confusion distribution """
-    my_plot.plot_dist(test_dir=f'{dir_name}/Test_1', fig_name=f'{test_name}_MNIST_BP_conf_dist.png', layers=5,
-                      label_func=lambda x: r'$w_{{{},{}}}$'.format(x, x + 1))
-    my_plot.plot_dist(test_dir=f'{dir_name}/Test_2', fig_name=f'{test_name}_MNIST_BPOja_conf_dist.png', layers=5,
-                      label_func=lambda x: r'$w_{{{},{}}}$'.format(x, x + 1))
-    my_plot.plot_dist(test_dir=f'{dir_name}/Test_3', fig_name=f'{test_name}_FashionMNIST_BP_conf_dist.png', layers=5,
-                      label_func=lambda x: r'$w_{{{},{}}}$'.format(x, x + 1))
-    my_plot.plot_dist(test_dir=f'{dir_name}/Test_4', fig_name=f'{test_name}_FashionMNIST_BPOja_conf_dist.png', layers=5,
-                      label_func=lambda x: r'$w_{{{},{}}}$'.format(x, x + 1))
+        # -- plot distributions
+        my_plot.plot_dist(test_dir=f'{dir_name}/Test_{i+1}', fig_name=f'{test_name}_{test_desc}_conf_dist.png', layers=L,
+                          label_func=w_label_func)
 
 
 if __name__ == '__main__':
