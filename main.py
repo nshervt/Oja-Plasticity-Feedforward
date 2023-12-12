@@ -227,12 +227,7 @@ class Train:
         # -- initialize
         params = self.reinitialize()
 
-        # -- initialize dw with zeros
-        dw = [torch.zeros_like(val) for key, val in params.items() if 'fd' in key]
-
-        # generate a clone of params
-        W0 = [val.clone() for key, val in params.items() if 'fd' in key]
-
+        # -- train
         for ep_idx in range(0, self.epochs):
 
             for bc_idx, (x, label) in enumerate(self.train_loader):
@@ -245,10 +240,9 @@ class Train:
                 self.OptimAdpt(params, logits, label, y, self.model.Beta)
 
                 # -- stats
-                # todo: see if I should pass a clone of params before the update instead of params
-                loss, acc, dw = stats(self.test_loader, self.train_loader, self.model, self.loss_func, self.res_dir,
-                                      params, self.model.Beta, bc_idx, self.Theta, self.vec, self.fbk, dw, W0, x,
-                                      label, bc_idx == len(self.train_loader)-1)
+                loss, acc = stats(self.test_loader, self.train_loader, self.model, self.loss_func, self.res_dir, params,
+                                  self.model.Beta, bc_idx, self.Theta, self.vec, self.fbk, x, label,
+                                  bc_idx == len(self.train_loader)-1)
 
                 print(f'Iteration {bc_idx}: loss = {loss}, acc = {acc} ')
 
