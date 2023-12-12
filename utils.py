@@ -435,6 +435,7 @@ class Plot:
         self.loss()
         self.accuracy()
 
+        '''
         for stat in ['mean', 'var', 'skew', 'kurt', 'norm', 'std']:
             # -- activation stats
             label_func = lambda x: r'$y_{}$'.format(x)
@@ -462,6 +463,7 @@ class Plot:
         # -- confusion
         self.plot_stats('conf_min', label_func_w, f'Confusion (minimum)', ylim=None)
         self.plot_stats('conf_avg', label_func_w, f'Confusion (average)', ylim=None)
+        '''
 
 
 def main(res_dir):
