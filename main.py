@@ -226,12 +226,7 @@ class Train:
         # -- initialize
         params = self.reinitialize()
 
-        # -- store test data
-        with open(f'{self.res_dir}/test_data.data', 'wb') as f:
-            for x_test, label_test in self.test_loader:
-                pickle.dump(x_test, f)
-                pickle.dump(label_test, f)
-
+        # -- train
         for ep_idx in range(0, self.epochs):
 
             for bc_idx, (x, label) in enumerate(self.train_loader):

@@ -1,7 +1,6 @@
 import os
 import re
 import torch
-import pickle
 
 import numpy as np
 import matplotlib.pyplot as plt
@@ -155,10 +154,12 @@ def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc
         # -- loss
         loss = loss_func(logits, label.ravel())
 
-        with open(f'{res_dir}/params.data', 'ab') as f:
-            pickle.dump(params, f)
-        '''
         with torch.no_grad():
+            for i in range(20):
+                log([y_.mean(dim=0)[i].item() for y_ in y], f'{res_dir}/y_mean_node_{i}.txt')
+                log([y_.std(dim=0)[i].item() for y_ in y], f'{res_dir}/y_std_node_{i}.txt')
+
+            '''
             """ 
                 Activation stats
 
