@@ -13,8 +13,8 @@ from scipy.stats import kurtosis, skew
 from contextlib import contextmanager
 
 
-def log(data, filename):
-    with open(filename, 'a') as f:
+def log(data, filename, mode='a'):
+    with open(filename, mode) as f:
         np.savetxt(f, np.array(data), newline=' ', fmt='%0.6f')
         f.writelines('\n')
 
@@ -100,9 +100,15 @@ def e_y_func(x, label, model, params, W, Beta):
     return e_sym, [*y, F.softmax(logits, dim=1)]
 
 
-def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc_idx, Theta, vec, fbk, dw_old, W0, x,
+def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc_idx, Theta, vec, fbk, x,
           label, save_dist):
-    """ batching test
+    """
+        Compute statistics for the model.
+    """
+    '''
+    """ 
+        batching test
+    """
     with torch.no_grad():
         # -- compute gradient for whole dataset
         W = {k: v for k, v in params.items() if 'fd' in k}
@@ -130,7 +136,7 @@ def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc
         # -- compute the angle between the BP (negative grad) and BP+Oja updates on the whole dataset
         log([measure_angle(v1.flatten(), - v2.flatten()) for v1, v2 in zip(batch_BPOja, total_grad)],
             f'{res_dir}/BP_BPOja_angle.txt')
-    """
+    '''
 
     for x, label in test_loader:
 
@@ -147,6 +153,13 @@ def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc
         loss = loss_func(logits, label.ravel())
 
         with torch.no_grad():
+
+            # -- compute and store activation node stats (first 20 nodes at each layer)
+            for i in range(20):
+                log([y_.mean(dim=0)[i].item() for y_ in y], f'{res_dir}/y_mean_node_{i}.txt')
+                log([y_.std(dim=0)[i].item() for y_ in y], f'{res_dir}/y_std_node_{i}.txt')
+
+            '''
             """ 
                 Activation stats
 
@@ -248,7 +261,9 @@ def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc
                 log([dw_.var(dim=(1, 2)).mean().item() for dw_ in w_update], f'{res_dir}/dw_var.txt')
                 log([dw_.norm(dim=(1, 2)).mean().item() for dw_ in w_update], f'{res_dir}/dw_norm.txt')
                 log([dw_.std(dim=(1, 2)).mean().item() for dw_ in w_update], f'{res_dir}/dw_std.txt')
-
+                
+            '''
+    '''
     """
         Confusion
     
@@ -270,8 +285,9 @@ def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc
         # -- compute min
         log([torch.min(c_) for c_ in confusion], f'{res_dir}/conf_min.txt')
         log([torch.mean(c_) for c_ in confusion], f'{res_dir}/conf_avg.txt')
+    '''
 
-    return loss, acc, dw_old  # fixme: return dw
+    return loss, acc
 
 
 class Plot:
