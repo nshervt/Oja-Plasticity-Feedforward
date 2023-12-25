@@ -155,8 +155,7 @@ def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc
         with torch.no_grad():
 
             # -- compute and store absolute value of the activation node's kurtosis (first 20 nodes at each layer)
-            for i in range(20):
-                log([kurtosis(y_, axis=0)[i].item() for y_ in y], f'{res_dir}/y_kurt_node_{i}.txt')
+            log([sum(abs(kurtosis(y_, axis=0))).item() for y_ in y], f'{res_dir}/y_krt_cnt_fnc.txt')
 
             '''
             # -- compute and store activation node stats (first 20 nodes at each layer)
