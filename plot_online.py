@@ -12,38 +12,23 @@ np.random.seed(3)
 
 class Plot:
     def __init__(self, res_dir, data_dir='./plot data'):
-
         self.res_dir = res_dir
         self.data_dir = data_dir
 
-    def load_data(self, test_dir, verbose=False):
+    def load_data(self, test_dir, key, verbose=False):
 
         # -- load data
+        res = {}
         for idx, folder in enumerate([folders for _, folders, _ in os.walk(os.path.join(self.res_dir, test_dir))][0][:20]):
 
             path = os.path.join(self.res_dir, test_dir, folder)
 
             if idx == 0:
-                acc = [np.nan_to_num(np.loadtxt(os.path.join(path, 'acc.txt')))]
-                ort = [np.nan_to_num(np.loadtxt(os.path.join(path, 'ort.txt')))]
-                orth_err = [np.nan_to_num(np.loadtxt(os.path.join(path, 'orth_err.txt')))]
+                res = [np.nan_to_num(np.loadtxt(os.path.join(path, f'{key}.txt')))]
             else:
-                acc.append(np.nan_to_num(np.loadtxt(os.path.join(path, 'acc.txt'))))
-                ort.append(np.nan_to_num(np.loadtxt(os.path.join(path, 'ort.txt'))))
-                orth_err.append(np.nan_to_num(np.loadtxt(os.path.join(path, 'orth_err.txt'))))
+                res.append(np.nan_to_num(np.loadtxt(os.path.join(path, f'{key}.txt'))))
 
-            if verbose:
-                burn_in = 100
-                print('{}'.format(folder), end='\t \t')
-                for angle in ang[-1][burn_in:, :-1].mean(axis=0):
-                    print('{:.2f}'.format(angle), end=' ')
-                print()
-
-                # -- store data
-                np.savetxt(os.path.join(self.data_dir, 'data_tab_{}_ang.csv'.format(folder)), ang[-1][burn_in:, :-1], delimiter=',',
-                           header='alpha_0, alpha_1, alpha_2', fmt='%s', comments='')
-
-        return np.array(acc), np.array(ort), np.array(orth_err)
+        return np.array(res)
 
     def get_quants(self, res, n_boot=500):
 
@@ -65,87 +50,85 @@ class Plot:
 
         return quants
 
-    def plot_performance(self, test_dir, label=None, color=None, color_bar=None, edgecolor_bar=None, save=True):
+    def plot_performance(self, test_dirs, fig_name, label=None, color=None, color_bar=None, edgecolor_bar=None, save=True):
+
+        plt.subplots(figsize=(16.7, 4.37))
+
+        # -- plot accuracy
+        plt.subplot(1, 2, 1)
+        for i, dir_ in enumerate(test_dirs):
+
+            # -- load data
+            res = self.load_data(dir_, key='acc')
+
+            # -- get quantiles
+            quants = self.get_quants(res)
+
+            # -- plot
+            plt.fill_between(range(len(res.transpose())), quants[0, :], quants[2, :], color=color_bar[i], edgecolor=edgecolor_bar[i], lw=0.1)
+            plt.plot(range(len(res.transpose())), quants[1, :], color=color[i], label=label[i])
+
+        plt.xlabel('No. training data')
+        plt.ylabel('Accuracy')
+        plt.yticks([0, .2, .4, .6, .8, 1])
+        plt.xlim([-5, 5001])
+        plt.ylim([0, 1])
+        plt.legend(loc='lower right')
+
+        sns.despine()
+        plt.tight_layout()
+        plt.savefig(f'./results/{fig_name}', bbox_inches='tight')
+        plt.close()
+
+    def plot_multi(self, test_dir, key, fig_name, label_func=None, figsize=(16.7, 4.37), xlabel='No. training data',
+                   ylabel=None, xlim=[-5, 5001], ylim=None, legend_loc='lower right'):
 
         # -- load data
-        prf, _, _ = self.load_data(test_dir)
+        res = self.load_data(test_dir, key=key)
 
         # -- get quantiles
-        quants = self.get_quants(prf)
+        quants = self.get_quants(res)
 
-        # -- plot
-        plt.fill_between(range(len(prf.transpose())), quants[0, :], quants[2, :], color=color_bar, edgecolor=edgecolor_bar, lw=0.1)
-        plt.plot(range(len(prf.transpose())), quants[1, :], color=color, label=label)
+        # -- plot accuracy
+        plt.subplots(figsize=figsize)
+        plt.subplot(1, 2, 1)
+        colors = sns.color_palette('muted', n_colors=res.shape[2])
+        for i in range(res.shape[2]) if key in ['e_norm', 'e_mean', 'e_std'] else range(res.shape[2] - 1):
+            plt.plot(range(res.shape[1]), quants[1, :, i], color=colors[i], label=label_func(i))
 
-        # -- store data
-        if save:
-            np.savetxt(os.path.join(self.data_dir, 'data_fig_{}_acc.csv'.format(test_dir)), quants.T, delimiter=',', header='lower limit, mean, upper limit',
-                       fmt='%s', comments='')
+        # -- plot setting
+        plt.xlabel(xlabel)
+        plt.ylabel(ylabel)
 
-    def plot_angle(self, test_dir, save=True):
+        plt.xlim(xlim)
+        plt.ylim(ylim)
+        plt.legend(loc=legend_loc, ncol=int(np.ceil(res.shape[2]/5)), framealpha=0.3)
 
-        # -- load data
-        _, ang = self.load_data(test_dir)
+        sns.despine()
+        plt.tight_layout()
+        plt.savefig(f'./results/{fig_name}', bbox_inches='tight')
+        plt.close()
 
-        # -- get quantiles
-        quants = self.get_quants(ang)
+    def plot_dist(self, test_dir, fig_name, layers=5, label_func=None):
+        plt.figure()
+        for i in range(layers):
+            # -- load data
+            res = self.load_data(test_dir, key=f'conf_l{i + 1}').flatten()
 
-        # -- plot
-        colors = sns.color_palette('muted')
-        labels = ''
-        for i in range(1, ang.shape[2]-1):
-            plt.plot(range(ang.shape[1]), quants[1, :, i], color=colors[i-1], label=r'$\alpha_{}$'.format(i))  # todo: plot mean instead
-            labels += 'alpha_{}, '.format(i)
-        plt.plot(range(ang.shape[1]), 90*np.ones(ang.shape[1]), color='lightgray', linestyle='dashed')
+            # -- plot distribution
+            sns.kdeplot(res, shade=True, alpha=0.2, label=label_func(i), linewidth=3)
 
-        # -- store data
-        if save:
-            np.savetxt(os.path.join(self.data_dir, 'data_fig_{}_ang.csv'.format(test_dir)), quants[1, :, range(1, ang.shape[2]-1)].T, delimiter=',',
-                       header=labels, fmt='%s', comments='')
+        # -- plot settings
+        plt.xlabel('Confusion')
+        plt.ylabel('Density')
+        plt.ylim([-0.01, 12])
+        plt.xlim([-1.2, 1.2])
+        plt.legend(ncol=int(np.ceil(layers/5)), framealpha=0.3)
 
-    def plot_ort(self, test_dir, save=True):
-
-        # -- load data
-        _, ort, _ = self.load_data(test_dir)
-
-        # -- get quantiles
-        quants = self.get_quants(ort)
-
-        # -- plot
-        colors = sns.color_palette('muted')
-        labels = ''
-        for i in range(0, ort.shape[2]-1):
-            plt.plot(range(ort.shape[1]), quants[1, :, i], color=colors[i-1], label= r'$W_{{{},{}}}$'.format(i, i + 1))  # todo: plot mean instead
-            labels += r'$w_{{{},{}}}$'.format(i, i + 1)
-
-        # plt.plot(range(ort.shape[1]), 90*np.ones(ort.shape[1]), color='lightgray', linestyle='dashed')
-
-        # -- store data
-        if save:
-            np.savetxt(os.path.join(self.data_dir, 'data_fig_{}_ang.csv'.format(test_dir)), quants[1, :, range(1, ort.shape[2]-1)].T, delimiter=',',
-                       header=labels, fmt='%s', comments='')
-
-    def plot_orth_error(self, test_dir, save=True):
-
-        # -- load data
-        _, _, orth_error = self.load_data(test_dir)
-
-        # -- get quantiles
-        quants = self.get_quants(orth_error)
-
-        # -- plot
-        colors = sns.color_palette('muted')
-        labels = ''
-        for i in range(0, orth_error.shape[2]-1):
-            plt.plot(range(orth_error.shape[1]), quants[1, :, i], color=colors[i-1], label= r'$W_{{{},{}}}$'.format(i, i + 1))  # todo: plot mean instead
-            labels += r'$w_{{{},{}}}$'.format(i, i + 1)
-
-        # plt.plot(range(ort.shape[1]), 90*np.ones(ort.shape[1]), color='lightgray', linestyle='dashed')
-
-        # -- store data
-        if save:
-            np.savetxt(os.path.join(self.data_dir, 'data_fig_{}_ang.csv'.format(test_dir)), quants[1, :, range(1, orth_error.shape[2]-1)].T, delimiter=',',
-                       header=labels, fmt='%s', comments='')
+        sns.despine()
+        plt.tight_layout()
+        plt.savefig(f'./results/{fig_name}', bbox_inches='tight')
+        plt.close()
 
 
 def main():
@@ -153,110 +136,75 @@ def main():
     sns.set(context='paper', style='white', font_scale=1.85, rc={"lines.linewidth": 2.0})
     sns.set_palette('muted')
 
+    # -- tests: 'Baseline', 'Weight_transport', 'Vanishing_gradients', 'Naive_initialization'
+    dir_name = 'Vanishing_gradients_Jan10'
+    test_name = dir_name
     my_plot = Plot('./results')
 
-    """ plt accuracy """
-    plt.subplots(figsize=(16.7, 4.37))
+    if dir_name in ['Baseline', 'Weight_transport', 'Naive_initialization']:
+        L = 5
+    elif dir_name == 'Vanishing_gradients_Jan9':
+        L = 10
+
+    # -- label functions
+    y_label_func = lambda x: r'$y_{}$'.format(x)
+    w_label_func = lambda x: r'$w_{{{},{}}}$'.format(x, x+1)
+    e_label_func = lambda x: rf'$e_{{{x}}}$'
+    None_label_func = lambda x: None
+
+    # -- stats to be plotted
+    stats = {
+        # 'stat1': ['Stat 1 (norm)', w_label_func, [-10, 15000]],
+        # 'stat2': ['Stat 2 (norm)', w_label_func, [-10, 9000]],
+        # 'stat3': ['Stat 3 (norm)', w_label_func, [-10, 10000]]
+        # 'stat4': ['Stat 4 (I-yyT)', w_label_func, [0, 60]],
+        # 'stat6': ['Stat 6 (Oja)', w_label_func, [-10, 3000]],
+        # 'stat7': ['Stat 7 (Error, compressive)', w_label_func, [-5, 200]],
+        # 'stat8': ['Stat 8 (Error, expanding)', w_label_func, [-2, 60]],
+        # 'stat9': ['Stat 9 (tr(cov)/k)', w_label_func, [0, 1.]],
+        # 'stat10': ['Stat 10 (|cov|)', w_label_func, None],
+        # 'stat11': [r'$\lambda_1(cov)$', w_label_func, [0, 12]],
+        # 'stat12': [r'$\|I - cov\|$', w_label_func, [0, 12]],
+        # 'stat13': [r'$\lambda_2(cov)$', w_label_func, [0, 12]],
+        # 'stat14': [r'$\lambda_3(cov)$', w_label_func, [0, 12]],
+        # 'stat15': [r'$\lambda_4(cov)$', w_label_func, [0, 12]],
+        # 'stat16': [r'$\Sigma\lambda(cov)$', w_label_func, [0, 40]],
+        # 'stat5': ['Stat 5 (norm)', w_label_func, None]
+        # 'y_mean': ['Activation mean', y_label_func, [0., 1.5]],  # activation mean
+        # 'y_std': ['Activation std', y_label_func, [0., 2.]],  # activation std
+        # 'oja_err': ["Oja's error", w_label_func, [0., 300]],  # Oja's error
+        # 'orth_err': ['Orthogonality error', w_label_func, [0., 15]],  # orthogonality error
+        # 'conf_avg': ['Confusion average', w_label_func, [-1., 1.]],  # confusion average
+        # 'conf_min': ['Confusion minimum', w_label_func, [-1., 1.]],  # confusion minimum
+        # 'e_mean': ['Activation gradient (error) mean', e_label_func, [-0.006, 0.012]],  # activation gradient (error) mean
+        # 'e_std': ['Activation gradient (error) std', e_label_func, [-0.01, 0.12]],  # activation gradient (error) std
+        # 'e_norm': ['Activation gradient (error) norm', e_label_func, [-0.01, 0.9]],  # activation gradient (error) norm
+        # 'wgrad_mean': ['Weight gradient mean', w_label_func, [-0.0001, 0.0001]],  # weight gradient mean
+        # 'wgrad_std': ['Weight gradient std', w_label_func, [-0.000001, 0.0015]],  # weight gradient std
+        # 'wgrad_norm': ['Weight gradient norm', w_label_func, [-0.001, 0.2]],  # weight gradient norm
+    }
+    for i in range(9):
+        stats[f'VEs_{i+1}'] = [f'VE_{i+1}', None_label_func, [-0.05, 1.]]
+    #         f'VE_s_{i}: ['Stat 9 (tr(cov)/k)', w_label_func, [0, 1.]],
 
     # -- plot accuracy
-    plt.subplot(1, 2, 1)
-    my_plot.plot_performance('sec_vanish_grad_BP', label='BP', color='k', color_bar=(0, 0, 0, 0.2),
-                             edgecolor_bar=(0, 0, 0, 0.2))
-    # my_plot.plot_performance('online_FashionMNIST_bio', label='bio', color='r', color_bar=(1, 0, 0, 0.2),
-    #                          edgecolor_bar=(1, 0, 0, 0.2))
-    my_plot.plot_performance('sec_vanish_grad_BP_Oja', label='BP+Oja', color='b', color_bar=(0, 0, 1, 0.2),
-                             edgecolor_bar=(0, 0, 1, 0.2))
+    my_plot.plot_performance([f'{dir_name}/Test_1', f'{dir_name}/Test_2'], label=['BP', 'BP+Oja'], color=['k', 'b'],
+                             color_bar=[(0, 0, 0, 0.2), (0, 0, 1, 0.2)], edgecolor_bar=[(0, 0, 0, 0.2), (0, 0, 1, 0.2)],
+                             fig_name=f'{test_name}_MNIST_acc.png')
+    # my_plot.plot_performance([f'{dir_name}/Test_3', f'{dir_name}/Test_4'], label=['BP', 'BP+Oja'], color=['k', 'b'],
+    #                          color_bar=[(0, 0, 0, 0.2), (0, 0, 1, 0.2)], edgecolor_bar=[(0, 0, 0, 0.2), (0, 0, 1, 0.2)],
+    #                          fig_name=f'{test_name}_FashionMNIST_acc.png')
+    
+    for i, test_desc in enumerate(['MNIST_BP', 'MNIST_BPOja']):
 
-    plt.xlabel('No. training data')
-    plt.ylabel('Accuracy')
-    plt.yticks([0, .2, .4, .6, .8, 1])
-    plt.xlim([-5, 5001])
-    plt.ylim([0, 1])
-    plt.legend(loc='lower right')
+        # -- plot stats
+        for key, (title, label_func, ylim) in stats.items():
+            my_plot.plot_multi(test_dir=f'{dir_name}/Test_{i+1}', key=key, fig_name=f'{test_name}_{test_desc}_{key}.png',
+                               label_func=label_func, ylabel=title, ylim=ylim)
 
-    sns.despine()
-    plt.tight_layout()
-    plt.savefig('./online_vanish_grad_BP_Oja.png', bbox_inches='tight')
-    plt.close()
-
-    quit()
-    """ plt orthonormality """
-    plt.subplots(figsize=(13.4, 4.37))
-
-    # -- plot alignment
-    plt.subplot(1, 2, 1)
-    my_plot.plot_ort('Draft_Sec1_FA')
-
-    plt.xlabel('No. training data')
-    plt.ylabel('Orthonormality error')
-    # plt.title(r'$\mathbf{b}$', x=-.22, fontsize=21)
-    plt.xlim([-5, 5001])
-    plt.ylim([-5, 2100])
-    plt.legend(loc='lower right')
-
-    sns.despine()
-    plt.tight_layout()
-    plt.savefig('./online_FA_ort.png', bbox_inches='tight')
-    plt.close()
-
-    """ plt update """
-    plt.subplots(figsize=(13.4, 4.37))
-
-    # -- plot alignment
-    plt.subplot(1, 2, 1)
-    my_plot.plot_ort('Draft_Sec1_FA_Oja')
-
-    plt.xlabel('No. training data')
-    plt.ylabel('Orthonormality error')
-    # plt.title(r'$\mathbf{b}$', x=-.22, fontsize=21)
-    plt.xlim([-5, 5001])
-    plt.ylim([-5, 2100])
-    plt.legend(loc='lower right')
-
-    sns.despine()
-    plt.tight_layout()
-    plt.savefig('./online_FA_Oja_ort.png', bbox_inches='tight')
-    plt.close()
-
-    """ plt update """
-    plt.subplots(figsize=(13.4, 4.37))
-
-    # -- plot alignment
-    plt.subplot(1, 2, 1)
-    my_plot.plot_orth_error('Draft_Sec1_FA')
-
-    plt.xlabel('No. training data')
-    plt.ylabel('Distance from Stiefel')
-    # plt.title(r'$\mathbf{b}$', x=-.22, fontsize=21)
-    plt.xlim([-20, 5001])
-    plt.ylim([-1, 15])
-    plt.legend(loc='lower right')
-
-    sns.despine()
-    plt.tight_layout()
-    plt.savefig('./online_FA_orth_err.png', bbox_inches='tight')
-    plt.close()
-
-    """ plt update """
-    plt.subplots(figsize=(13.4, 4.37))
-
-    # -- plot alignment
-    plt.subplot(1, 2, 1)
-    my_plot.plot_orth_error('Draft_Sec1_FA_Oja')
-
-    plt.xlabel('No. training data')
-    plt.ylabel('Distance from Stiefel')
-    # plt.title(r'$\mathbf{b}$', x=-.22, fontsize=21)
-    plt.xlim([-20, 5001])
-    plt.ylim([-1, 15])
-    plt.legend(loc='lower right')
-
-    sns.despine()
-    plt.tight_layout()
-    plt.savefig('./online_FA_Oja_orth_err.png', bbox_inches='tight')
-    plt.close()
-
-    quit()
+        # # -- plot distributions
+        # my_plot.plot_dist(test_dir=f'{dir_name}/Test_{i+1}', fig_name=f'{test_name}_{test_desc}_conf_dist.png', layers=L,
+        #                   label_func=w_label_func)
 
 
 if __name__ == '__main__':
