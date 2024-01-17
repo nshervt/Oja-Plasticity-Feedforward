@@ -100,6 +100,30 @@ def e_y_func(x, label, model, params, W, Beta):
     return e_sym, [*y, F.softmax(logits, dim=1)]
 
 
+def compute_EVs(EVs, obs, i):
+    """
+        Compute explained variance (EV) for each set of observations.
+
+    This function constructs a covariance matrix for each set of observations
+    and computes the explained variance (EV).
+
+    :param EVs: (dict) set of explained variances for different layer
+    :param obs: (torch.Tensor) observations
+    :param i: (int) layer index
+
+    :return: None
+    """
+    # -- compute covariance matrix
+    cov = torch.cov(obs.T)
+
+    # -- compute explained variance
+    eigs = torch.linalg.eigvalsh(cov)
+    total_var = sum(eigs)
+    EVs[f'layer{i + 1}'] = [(eig / total_var).item() for eig in reversed(list(eigs))]
+
+    return EVs
+
+
 def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc_idx, Theta, vec, fbk, x,
           label, save_dist):
     """
@@ -143,8 +167,6 @@ def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc
         # -- predict
         y, logits = _stateless.functional_call(model, params, x)
 
-        # graph_visualizer(logits, params, res_dir, 'eHebb')
-
         # -- accuracy
         pred = F.softmax(logits, dim=1).argmax(dim=1)
         acc = torch.eq(pred, label).sum().item() / len(label)
@@ -154,8 +176,22 @@ def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc
 
         with torch.no_grad():
 
+            # -- compute activations
+            activation = [*y, F.softmax(logits, dim=1)]
+
+            # -- compute explained variance (EV) for hidden activations
+            EVs = {}
+            for i, y in enumerate(activation[1:-1]):
+                EVs = compute_EVs(EVs, y, i)
+
+            # -- store EVs
+            for i, EV in enumerate(EVs.values()):
+                log(EV, f'{res_dir}/EVs_{i + 1}.txt')
+
+            '''
             # -- compute and store absolute value of the activation node's kurtosis (first 20 nodes at each layer)
             log([sum(abs(kurtosis(y_, axis=0))).item() for y_ in y], f'{res_dir}/y_krt_cnt_fnc.txt')
+            '''
 
             '''
             # -- compute and store activation node stats (first 20 nodes at each layer)
