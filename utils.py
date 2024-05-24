@@ -201,32 +201,18 @@ def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc
         loss = loss_func(logits, label.ravel())
 
         with torch.no_grad():
-            # # -- compute activations
-            # activation = [*y, F.softmax(logits, dim=1)]
+            # -- compute activations
+            activation = [*y, F.softmax(logits, dim=1)]
 
-            # # -- compute explained variance (EV) for hidden activations
-            # EVs = {}
-            # for i, y_ in enumerate(activation[1:-1]):
-            #     EVs = compute_EVs(EVs, y_, i)
-
-            # # -- store EVs
-            # for i, EV in enumerate(EVs.values()):
-            #     log(EV, f'{res_dir}/EVs_{i + 1}.txt')
-
-            # -- compute modulatory signals
-            feedback = {k: v for k, v in params.items() if 'fk' in k}
-            e = [F.softmax(logits) - F.one_hot(label, num_classes=logits.shape[1])]
-            for y_, i in zip(reversed(y), reversed(list(feedback))):
-                e.insert(0, torch.matmul(e[0], feedback[i]) * (1 - torch.exp(-Beta * y_)))
-
-            # -- compute explained variance (EV) for modulatory signals
+            # -- compute explained variance (EV) for hidden activations
             EVs = {}
-            for i, e_ in enumerate(e):
-                EVs = compute_EVs(EVs, e_, i)
+            for i, y_ in enumerate(activation[1:-1]):
+                EVs = compute_EVs(EVs, y_, i)
 
             # -- store EVs
             for i, EV in enumerate(EVs.values()):
-                log(EV, f'{res_dir}/EVs_e_{i + 1}.txt')
+                log(EV, f'{res_dir}/EVs_{i + 1}.txt')
+
             # -- Compute Forward and Backward Correlations
             W = {k: v for k, v in params.items() if 'fd' in k}
             log([compute_forward_correlation(w) for w in W.values()], f'{res_dir}/forward_corr.txt')
