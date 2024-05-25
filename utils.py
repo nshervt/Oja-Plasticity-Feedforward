@@ -111,7 +111,6 @@ def my_profiler(function_name='.', quit_code=True):
 
 
 def e_y_func(x, label, model, params, W, Beta):
-
     # -- compute activations
     y, logits = _stateless.functional_call(model, params, x)
 
@@ -150,9 +149,8 @@ def compute_EVs(EVs, obs, i):
 def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc_idx, Theta, vec, fbk, x, label,
           save_dist):
     """
-        Compute statistics for the meta-learning model.
+        Compute statistics for the model.
     """
-
     '''
     """ 
         batching test
@@ -161,7 +159,7 @@ def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc
         # -- compute gradient for whole dataset
         W = {k: v for k, v in params.items() if 'fd' in k}
         e_sym, activation = e_y_func(*next(iter(train_loader)), model, params, W, Beta)
-        for _ in range(len(train_loader)-1):
+        for _ in range(len(train_loader) - 1):
             # -- compute activations and errors
             e_sym_, activation_ = e_y_func(*next(iter(train_loader)), model, params, W, Beta)
 
@@ -191,8 +189,6 @@ def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc
         # -- predict
         y, logits = _stateless.functional_call(model, params, x)
 
-        # graph_visualizer(logits, params, res_dir, 'eHebb')
-
         # -- accuracy
         pred = F.softmax(logits, dim=1).argmax(dim=1)
         acc = torch.eq(pred, label).sum().item() / len(label)
@@ -201,6 +197,7 @@ def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc
         loss = loss_func(logits, label.ravel())
 
         with torch.no_grad():
+
             # -- compute activations
             activation = [*y, F.softmax(logits, dim=1)]
 
@@ -224,6 +221,7 @@ def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc
             '''
 
             '''
+            # -- compute and store activation node stats (first 20 nodes at each layer)
             for i in range(20):
                 log([y_.mean(dim=0)[i].item() for y_ in y], f'{res_dir}/y_mean_node_{i}.txt')
                 log([y_.std(dim=0)[i].item() for y_ in y], f'{res_dir}/y_std_node_{i}.txt')
@@ -246,7 +244,7 @@ def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc
 
             """
                 Modulatory signal stats
-
+                
             Computes and stores the modulatory signal (errors) distribution 
             statistics, including the mean, variance, skewness, and kurtosis. 
             Additionally, it calculates the mean standard deviation and mean 
@@ -299,8 +297,8 @@ def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc
                   ** 2).mean() for i, w in enumerate(W.values())], f'{res_dir}/oja_err.txt')
 
             """
-                Weight updates
-                
+               Weight updates
+            
             Compute the weight updates for all layers based on each test mini-batch (size=1).
             """
             # -- compute gradient/psuedo updates
@@ -320,8 +318,8 @@ def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc
             # -- Oja's rule
             if '9' in vec:
                 oja = [torch.stack([torch.matmul(y_post_.unsqueeze(dim=0).T, y_pre_.unsqueeze(dim=0)) -
-                        torch.matmul(torch.matmul(y_post_.unsqueeze(dim=0).T, y_post_.unsqueeze(dim=0)), w)
-                       for y_pre_, y_post_ in zip(y_pre, y_post)])
+                                    torch.matmul(torch.matmul(y_post_.unsqueeze(dim=0).T, y_post_.unsqueeze(dim=0)), w)
+                                    for y_pre_, y_post_ in zip(y_pre, y_post)])
                        for y_pre, y_post, w in zip(y, [*y[1:], F.softmax(logits, dim=1)], W.values())]
 
                 w_update = [- Theta[0] * dw_ - Theta[2] * oja_ for dw_, oja_ in zip(w_update, oja)]
@@ -331,11 +329,12 @@ def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc
                 log([dw_.var(dim=(1, 2)).mean().item() for dw_ in w_update], f'{res_dir}/dw_var.txt')
                 log([dw_.norm(dim=(1, 2)).mean().item() for dw_ in w_update], f'{res_dir}/dw_norm.txt')
                 log([dw_.std(dim=(1, 2)).mean().item() for dw_ in w_update], f'{res_dir}/dw_std.txt')
-        '''
+                
+            '''
     '''
     """
         Confusion
-        
+    
     Compute the confusion measure at the current iteration.
     """
     with torch.no_grad():

@@ -239,9 +239,9 @@ class Train:
                 self.OptimAdpt(params, logits, label, y, self.model.Beta)
 
                 # -- stats
-                loss, acc = stats(self.test_loader, self.train_loader, self.model, self.loss_func, self.res_dir,
-                                      params, self.model.Beta, bc_idx, self.Theta, self.vec, self.fbk, x, label,
-                                      bc_idx == len(self.train_loader)-1)
+                loss, acc = stats(self.test_loader, self.train_loader, self.model, self.loss_func, self.res_dir, params,
+                                  self.model.Beta, bc_idx, self.Theta, self.vec, self.fbk, x, label,
+                                  bc_idx == len(self.train_loader)-1)
 
                 print(f'Iteration {bc_idx}: loss = {loss}, acc = {acc} ')
 
