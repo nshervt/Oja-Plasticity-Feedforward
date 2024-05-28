@@ -23,6 +23,7 @@ def compute_forward_correlation(fc_layer):
     forward_corr = correlation_matrix[upper_triangle_indices].mean().item()
     return forward_corr
 
+
 def compute_backward_correlation(fc_layer):
     weight = fc_layer.data
     out_features, in_features = weight.shape
@@ -32,7 +33,6 @@ def compute_backward_correlation(fc_layer):
     upper_triangle_indices = torch.triu_indices(in_features, in_features, offset=1)
     backward_corr = correlation_matrix[upper_triangle_indices].mean().item()
     return backward_corr
-
 
 
 def log(data, filename, mode='a'):
