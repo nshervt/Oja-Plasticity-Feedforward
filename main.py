@@ -110,20 +110,28 @@ class Train:
 
         # -- data settings
         transform = transforms.Compose([transforms.Resize((args.dim, args.dim)), transforms.ToTensor()])
+
+        if os.path.exists('../../data'):
+            data_dir = '../../data'
+        elif os.path.exists('../MetaPlasticity/data'):
+            data_dir = '../MetaPlasticity/data'
+        else:
+            raise ValueError('data directory not found')
+
         if args.database == 'CIFAR10':
             in_channel = 3
-            dataset_train = datasets.CIFAR10('../../data', train=True, download=False, transform=transform)
-            dataset_test = datasets.CIFAR10('../../data', train=False, download=False, transform=transform)
+            dataset_train = datasets.CIFAR10(data_dir, train=True, download=False, transform=transform)
+            dataset_test = datasets.CIFAR10(data_dir, train=False, download=False, transform=transform)
         elif args.database == 'FashionMNIST':
             in_channel = 1
-            dataset_train = datasets.FashionMNIST('../../data', train=True, download=False, transform=transform)
-            dataset_test = datasets.FashionMNIST('../../data', train=False, download=False, transform=transform)
+            dataset_train = datasets.FashionMNIST(data_dir, train=True, download=False, transform=transform)
+            dataset_test = datasets.FashionMNIST(data_dir, train=False, download=False, transform=transform)
         elif args.database == 'MNIST':
             in_channel = 1
-            dataset_train = datasets.MNIST('../../data', train=True, download=False, transform=transform)
-            dataset_test = datasets.MNIST('../../data', train=False, download=False, transform=transform)
+            dataset_train = datasets.MNIST(data_dir, train=True, download=False, transform=transform)
+            dataset_test = datasets.MNIST(data_dir, train=False, download=False, transform=transform)
         else:
-            raise ValueError(f"Unknown database: {args.database}")
+            raise ValueError(f'Unknown database: {args.database}')
 
         train_sampler = SubsetRandomSampler(np.random.choice(range(50000), args.n_train, False))
         self.train_loader = DataLoader(dataset_train, batch_size=args.batch_size, sampler=train_sampler)
