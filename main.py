@@ -144,6 +144,7 @@ class Train:
         # self.device = args.device
 
         # -- load model
+        self.init_method = args.init_method
         self.model = self.load_model(args.dim, in_channel, hidden_dims=args.hidden_dims)  # todo: .to(self.device)
 
         # -- training settings
@@ -201,11 +202,17 @@ class Train:
         # -- initialize params
         for name, m in self.model.named_modules():
             if isinstance(m, torch.nn.Linear):
-                # torch.nn.init.orthogonal_(m.weight)
-                torch.nn.init.xavier_uniform(m.weight)
+                if self.init_method == 'naive':
+                    torch.nn.init.normal_(m.weight, 0, 0.01)
+                else:
+                    # torch.nn.init.orthogonal_(m.weight)
+                    torch.nn.init.xavier_uniform(m.weight)
             elif isinstance(m, torch.nn.Conv2d):
-                # torch.nn.init.orthogonal_(m.weight)
-                torch.nn.init.xavier_uniform(m.weight)
+                if self.init_method == 'naive':
+                    torch.nn.init.normal_(m.weight, 0, 0.01)
+                else:
+                    # torch.nn.init.orthogonal_(m.weight)
+                    torch.nn.init.xavier_uniform(m.weight)
 
         # -- enforce symmetric feedback initialization when backprop is training
         if self.fbk == 'sym':
@@ -288,6 +295,7 @@ def parse_args():
     parser.add_argument('--n_test', type=int, default=100, help='.')
     parser.add_argument('--database', type=str, default='CIFAR10', help='Training database.')
     parser.add_argument('--dim', type=int, default=32, help='.')
+    parser.add_argument('--init_method', type=str, default='xavier', help='Weight initialization method.')
 
     # -- set plasticity rules
     parser.add_argument('--fbk', type=str, default='sym',
