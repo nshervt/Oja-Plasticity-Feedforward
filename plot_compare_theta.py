@@ -68,5 +68,5 @@ def plot_acc(folder_name, per):
     plt.show()
 
 # Example usage
-folder_name = './results/Naive_initialization/Test 18'
+folder_name = './results/Baseline/Test 4'
 plot_acc(folder_name, per=20)
