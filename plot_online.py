@@ -137,13 +137,13 @@ def main():
     sns.set_palette('muted')
 
     # -- tests: 'Baseline', 'Weight_transport', 'Vanishing_gradients', 'Naive_initialization'
-    dir_name = 'Vanishing_gradients_Jan10'
+    dir_name = 'Weight_transport'
     test_name = dir_name
     my_plot = Plot('./results')
 
     if dir_name in ['Baseline', 'Weight_transport', 'Naive_initialization']:
         L = 5
-    elif dir_name == 'Vanishing_gradients_Jan9':
+    elif dir_name == 'Vanishing_gradients':
         L = 10
 
     # -- label functions
@@ -191,20 +191,20 @@ def main():
     my_plot.plot_performance([f'{dir_name}/Test_1', f'{dir_name}/Test_2'], label=['BP', 'BP+Oja'], color=['k', 'b'],
                              color_bar=[(0, 0, 0, 0.2), (0, 0, 1, 0.2)], edgecolor_bar=[(0, 0, 0, 0.2), (0, 0, 1, 0.2)],
                              fig_name=f'{test_name}_MNIST_acc.png')
-    # my_plot.plot_performance([f'{dir_name}/Test_3', f'{dir_name}/Test_4'], label=['BP', 'BP+Oja'], color=['k', 'b'],
-    #                          color_bar=[(0, 0, 0, 0.2), (0, 0, 1, 0.2)], edgecolor_bar=[(0, 0, 0, 0.2), (0, 0, 1, 0.2)],
-    #                          fig_name=f'{test_name}_FashionMNIST_acc.png')
-    
-    for i, test_desc in enumerate(['MNIST_BP', 'MNIST_BPOja']):
+    my_plot.plot_performance([f'{dir_name}/Test_3', f'{dir_name}/Test_4'], label=['BP', 'BP+Oja'], color=['k', 'b'],
+                             color_bar=[(0, 0, 0, 0.2), (0, 0, 1, 0.2)], edgecolor_bar=[(0, 0, 0, 0.2), (0, 0, 1, 0.2)],
+                             fig_name=f'{test_name}_FashionMNIST_acc.png')
+
+    for i, test_desc in enumerate(['MNIST_BP', 'MNIST_BPOja', 'FashionMNIST_BP', 'FashionMNIST_BPOja']):
 
         # -- plot stats
         for key, (title, label_func, ylim) in stats.items():
             my_plot.plot_multi(test_dir=f'{dir_name}/Test_{i+1}', key=key, fig_name=f'{test_name}_{test_desc}_{key}.png',
                                label_func=label_func, ylabel=title, ylim=ylim)
 
-        # # -- plot distributions
-        # my_plot.plot_dist(test_dir=f'{dir_name}/Test_{i+1}', fig_name=f'{test_name}_{test_desc}_conf_dist.png', layers=L,
-        #                   label_func=w_label_func)
+        # -- plot distributions
+        my_plot.plot_dist(test_dir=f'{dir_name}/Test_{i+1}', fig_name=f'{test_name}_{test_desc}_conf_dist.png', layers=L,
+                          label_func=w_label_func)
 
 
 if __name__ == '__main__':
