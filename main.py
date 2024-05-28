@@ -21,7 +21,7 @@ warnings.simplefilter(action='ignore', category=UserWarning)
 
 
 class MyModel(nn.Module):
-    def __init__(self, dim, in_channel, out_dim):
+    def __init__(self, dim, in_channel, out_dim, hidden_dims):
         """
             Initialize MyModel object.
 
@@ -49,17 +49,18 @@ class MyModel(nn.Module):
         super(MyModel, self).__init__()
 
         self.dim = dim
+        self.L = len(hidden_dims)
 
         # -- activation functions
         self.Beta = 10
         self.sopl = nn.Softplus(beta=self.Beta)
 
         # -- forward pathway
-        self.fd1 = nn.Linear(in_channel * dim * dim, 170, bias=False)
-        self.fd2 = nn.Linear(170, 130, bias=False)
-        self.fd3 = nn.Linear(130, 100, bias=False)
-        self.fd4 = nn.Linear(100, 70, bias=False)
-        self.fd5 = nn.Linear(70, out_dim, bias=False)
+        prev_dim = in_channel * dim * dim
+        for i, hidden_dim in enumerate(hidden_dims):
+            setattr(self, f"fd{i + 1}", nn.Linear(prev_dim, hidden_dim, bias=False))
+            prev_dim = hidden_dim
+        setattr(self, f"fd{len(hidden_dims) + 1}", nn.Linear(prev_dim, out_dim, bias=False))
 
     def add_feedback_pathways(self):
         """
@@ -87,14 +88,15 @@ class MyModel(nn.Module):
         :return: tuple: a tuple containing the input, activations across network
             layers, and predicted logits.
         """
-        y0 = x.view(x.shape[0], -1)
+        y = [x.view(x.shape[0], -1)]
 
-        y1 = self.sopl(self.fd1(y0))
-        y2 = self.sopl(self.fd2(y1))
-        y3 = self.sopl(self.fd3(y2))
-        y4 = self.sopl(self.fd4(y3))
+        for name, layer in self.named_children():
+            if 'fd' in name and str(self.L + 1) not in name:
+                y.append(self.sopl(layer(y[-1])))
+            elif 'fd' in name:
+                logit = layer(y[-1])
 
-        return (y0, y1, y2, y3, y4), self.fd5(y4)
+        return tuple(y), logit
 
 
 class Train:
@@ -142,7 +144,7 @@ class Train:
         # self.device = args.device
 
         # -- load model
-        self.model = self.load_model(args.dim, in_channel)  # todo: .to(self.device)
+        self.model = self.load_model(args.dim, in_channel, hidden_dims=args.hidden_dims)  # todo: .to(self.device)
 
         # -- training settings
         self.epochs = args.epochs
@@ -159,7 +161,7 @@ class Train:
         self.test_name = args.test_name
         self.plot = Plot(self.res_dir)
 
-    def load_model(self, dim, in_channel):
+    def load_model(self, dim, in_channel, hidden_dims):
         """
             Load classifier model
 
@@ -171,7 +173,7 @@ class Train:
         :return: model
         """
         # -- init model
-        model = MyModel(dim, in_channel, out_dim=10)
+        model = MyModel(dim, in_channel, out_dim=10, hidden_dims=hidden_dims)
         model.add_feedback_pathways()
 
         # -- set param attributes
@@ -274,6 +276,9 @@ def parse_args():
     """
     desc = "Pytorch implementation of feedback alignment."
     parser = argparse.ArgumentParser(description=desc)
+
+    # -- set model params
+    parser.add_argument('--hidden_dims', type=int, nargs='+', help='List of hidden dimensions')
 
     # -- set training params
     parser.add_argument('--seed', type=int, default=5, help='Random seed.')
