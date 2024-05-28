@@ -13,6 +13,28 @@ from scipy.stats import kurtosis, skew
 from contextlib import contextmanager
 
 
+def compute_forward_correlation(fc_layer):
+    weight = fc_layer.data
+    out_features, in_features = weight.shape
+    norm = weight.norm(dim=1, keepdim=True)
+    norm_weight = weight / norm  # Normalize each row (output feature)
+    correlation_matrix = torch.matmul(norm_weight, norm_weight.T)
+    upper_triangle_indices = torch.triu_indices(out_features, out_features, offset=1)
+    forward_corr = correlation_matrix[upper_triangle_indices].mean().item()
+    return forward_corr
+
+
+def compute_backward_correlation(fc_layer):
+    weight = fc_layer.data
+    out_features, in_features = weight.shape
+    norm = weight.norm(dim=0, keepdim=True)
+    norm_weight = weight / norm  # Normalize each column (input feature)
+    correlation_matrix = torch.matmul(norm_weight.T, norm_weight)
+    upper_triangle_indices = torch.triu_indices(in_features, in_features, offset=1)
+    backward_corr = correlation_matrix[upper_triangle_indices].mean().item()
+    return backward_corr
+
+
 def log(data, filename, mode='a'):
     with open(filename, mode) as f:
         np.savetxt(f, np.array(data), newline=' ', fmt='%0.6f')
@@ -124,8 +146,8 @@ def compute_EVs(EVs, obs, i):
     return EVs
 
 
-def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc_idx, Theta, vec, fbk, x,
-          label, save_dist):
+def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc_idx, Theta, vec, fbk, x, label,
+          save_dist):
     """
         Compute statistics for the model.
     """
@@ -181,12 +203,17 @@ def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc
 
             # -- compute explained variance (EV) for hidden activations
             EVs = {}
-            for i, y in enumerate(activation[1:-1]):
-                EVs = compute_EVs(EVs, y, i)
+            for i, y_ in enumerate(activation[1:-1]):
+                EVs = compute_EVs(EVs, y_, i)
 
             # -- store EVs
             for i, EV in enumerate(EVs.values()):
                 log(EV, f'{res_dir}/EVs_{i + 1}.txt')
+
+            # -- Compute Forward and Backward Correlations
+            W = {k: v for k, v in params.items() if 'fd' in k}
+            log([compute_forward_correlation(w) for w in W.values()], f'{res_dir}/forward_corr.txt')
+            log([compute_forward_correlation(w) for w in W.values()], f'{res_dir}/backward_corr.txt')
 
             '''
             # -- compute and store absolute value of the activation node's kurtosis (first 20 nodes at each layer)
@@ -266,7 +293,7 @@ def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc
             Measure deviation from the stable solution of the Oja's rule.
             """
             activation = [*y, F.softmax(logits, dim=1)]
-            log([((torch.matmul(activation[i], w.T) - torch.matmul(torch.matmul(activation[i + 1], w), w.T)).norm(dim=1)
+            log([((torch.matmul(activation[i], w.T) - torch.matmul(torch.matmul(activation[i+1], w), w.T)).norm(dim=1)
                   ** 2).mean() for i, w in enumerate(W.values())], f'{res_dir}/oja_err.txt')
 
             """
