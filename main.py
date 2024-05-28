@@ -1,6 +1,7 @@
 import os
 import copy
 import torch
+import pickle
 import argparse
 import warnings
 import datetime
@@ -20,7 +21,7 @@ warnings.simplefilter(action='ignore', category=UserWarning)
 
 
 class MyModel(nn.Module):
-    def __init__(self, dim, in_channel, out_dim):
+    def __init__(self, dim, in_channel, out_dim, hidden_dims):
         """
             Initialize MyModel object.
 
@@ -48,17 +49,18 @@ class MyModel(nn.Module):
         super(MyModel, self).__init__()
 
         self.dim = dim
+        self.L = len(hidden_dims)
 
         # -- activation functions
         self.Beta = 10
         self.sopl = nn.Softplus(beta=self.Beta)
 
         # -- forward pathway
-        self.fd1 = nn.Linear(in_channel * dim * dim, 170, bias=False)
-        self.fd2 = nn.Linear(170, 130, bias=False)
-        self.fd3 = nn.Linear(130, 100, bias=False)
-        self.fd4 = nn.Linear(100, 70, bias=False)
-        self.fd5 = nn.Linear(70, out_dim, bias=False)
+        prev_dim = in_channel * dim * dim
+        for i, hidden_dim in enumerate(hidden_dims):
+            setattr(self, f"fd{i + 1}", nn.Linear(prev_dim, hidden_dim, bias=False))
+            prev_dim = hidden_dim
+        setattr(self, f"fd{len(hidden_dims) + 1}", nn.Linear(prev_dim, out_dim, bias=False))
 
     def add_feedback_pathways(self):
         """
@@ -86,14 +88,15 @@ class MyModel(nn.Module):
         :return: tuple: a tuple containing the input, activations across network
             layers, and predicted logits.
         """
-        y0 = x.view(x.shape[0], -1)
+        y = [x.view(x.shape[0], -1)]
 
-        y1 = self.sopl(self.fd1(y0))
-        y2 = self.sopl(self.fd2(y1))
-        y3 = self.sopl(self.fd3(y2))
-        y4 = self.sopl(self.fd4(y3))
+        for name, layer in self.named_children():
+            if 'fd' in name and str(self.L + 1) not in name:
+                y.append(self.sopl(layer(y[-1])))
+            elif 'fd' in name:
+                logit = layer(y[-1])
 
-        return (y0, y1, y2, y3, y4), self.fd5(y4)
+        return tuple(y), logit
 
 
 class Train:
@@ -109,20 +112,28 @@ class Train:
 
         # -- data settings
         transform = transforms.Compose([transforms.Resize((args.dim, args.dim)), transforms.ToTensor()])
+
+        if os.path.exists('../../data'):
+            data_dir = '../../data'
+        elif os.path.exists('../MetaPlasticity/data'):
+            data_dir = '../MetaPlasticity/data'
+        else:
+            raise ValueError('data directory not found')
+
         if args.database == 'CIFAR10':
             in_channel = 3
-            dataset_train = datasets.CIFAR10('../../data', train=True, download=False, transform=transform)
-            dataset_test = datasets.CIFAR10('../../data', train=False, download=False, transform=transform)
+            dataset_train = datasets.CIFAR10(data_dir, train=True, download=False, transform=transform)
+            dataset_test = datasets.CIFAR10(data_dir, train=False, download=False, transform=transform)
         elif args.database == 'FashionMNIST':
             in_channel = 1
-            dataset_train = datasets.FashionMNIST('../../data', train=True, download=False, transform=transform)
-            dataset_test = datasets.FashionMNIST('../../data', train=False, download=False, transform=transform)
+            dataset_train = datasets.FashionMNIST(data_dir, train=True, download=False, transform=transform)
+            dataset_test = datasets.FashionMNIST(data_dir, train=False, download=False, transform=transform)
         elif args.database == 'MNIST':
             in_channel = 1
-            dataset_train = datasets.MNIST('../../data', train=True, download=False, transform=transform)
-            dataset_test = datasets.MNIST('../../data', train=False, download=False, transform=transform)
+            dataset_train = datasets.MNIST(data_dir, train=True, download=False, transform=transform)
+            dataset_test = datasets.MNIST(data_dir, train=False, download=False, transform=transform)
         else:
-            raise ValueError(f"Unknown database: {args.database}")
+            raise ValueError(f'Unknown database: {args.database}')
 
         train_sampler = SubsetRandomSampler(np.random.choice(range(50000), args.n_train, False))
         self.train_loader = DataLoader(dataset_train, batch_size=args.batch_size, sampler=train_sampler)
@@ -133,7 +144,8 @@ class Train:
         # self.device = args.device
 
         # -- load model
-        self.model = self.load_model(args.dim, in_channel)  # todo: .to(self.device)
+        self.init_method = args.init_method
+        self.model = self.load_model(args.dim, in_channel, hidden_dims=args.hidden_dims)  # todo: .to(self.device)
 
         # -- training settings
         self.epochs = args.epochs
@@ -150,7 +162,7 @@ class Train:
         self.test_name = args.test_name
         self.plot = Plot(self.res_dir)
 
-    def load_model(self, dim, in_channel):
+    def load_model(self, dim, in_channel, hidden_dims):
         """
             Load classifier model
 
@@ -162,7 +174,7 @@ class Train:
         :return: model
         """
         # -- init model
-        model = MyModel(dim, in_channel, out_dim=10)
+        model = MyModel(dim, in_channel, out_dim=10, hidden_dims=hidden_dims)
         model.add_feedback_pathways()
 
         # -- set param attributes
@@ -190,13 +202,17 @@ class Train:
         # -- initialize params
         for name, m in self.model.named_modules():
             if isinstance(m, torch.nn.Linear):
-                torch.nn.init.normal_(m.weight, 0, 0.01)
-                # torch.nn.init.orthogonal_(m.weight)
-                # torch.nn.init.xavier_uniform(m.weight)
+                if self.init_method == 'naive':
+                    torch.nn.init.normal_(m.weight, 0, 0.01)
+                else:
+                    # torch.nn.init.orthogonal_(m.weight)
+                    torch.nn.init.xavier_uniform(m.weight)
             elif isinstance(m, torch.nn.Conv2d):
-                torch.nn.init.normal_(m.weight, 0, 0.01)
-                # torch.nn.init.orthogonal_(m.weight)
-                # torch.nn.init.xavier_uniform(m.weight)
+                if self.init_method == 'naive':
+                    torch.nn.init.normal_(m.weight, 0, 0.01)
+                else:
+                    # torch.nn.init.orthogonal_(m.weight)
+                    torch.nn.init.xavier_uniform(m.weight)
 
         # -- enforce symmetric feedback initialization when backprop is training
         if self.fbk == 'sym':
@@ -268,6 +284,9 @@ def parse_args():
     desc = "Pytorch implementation of feedback alignment."
     parser = argparse.ArgumentParser(description=desc)
 
+    # -- set model params
+    parser.add_argument('--hidden_dims', type=int, nargs='+', help='List of hidden dimensions')
+
     # -- set training params
     parser.add_argument('--seed', type=int, default=5, help='Random seed.')
     parser.add_argument('--epochs', type=int, default=1, help='Number of training epochs.')
@@ -276,6 +295,7 @@ def parse_args():
     parser.add_argument('--n_test', type=int, default=100, help='.')
     parser.add_argument('--database', type=str, default='CIFAR10', help='Training database.')
     parser.add_argument('--dim', type=int, default=32, help='.')
+    parser.add_argument('--init_method', type=str, default='xavier', help='Weight initialization method.')
 
     # -- set plasticity rules
     parser.add_argument('--fbk', type=str, default='sym',
