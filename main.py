@@ -141,11 +141,11 @@ class Train:
         self.test_loader = DataLoader(dataset_test, batch_size=args.n_test, sampler=test_sampler)
 
         # todo: #-- processor params
-        # self.device = args.device
+        self.device = args.device
 
         # -- load model
         self.init_method = args.init_method
-        self.model = self.load_model(args.dim, in_channel, hidden_dims=args.hidden_dims)  # todo: .to(self.device)
+        self.model = self.load_model(args.dim, in_channel, hidden_dims=args.hidden_dims).to(self.device)
 
         # -- training settings
         self.epochs = args.epochs
@@ -248,6 +248,8 @@ class Train:
 
             for bc_idx, (x, label) in enumerate(self.train_loader):
 
+                x, label = x.to(self.device), label.to(self.device)
+
                 # -- predict
                 with torch.no_grad():
                     y, logits = _stateless.functional_call(self.model, params, x)
@@ -287,6 +289,9 @@ def parse_args():
     # -- set model params
     parser.add_argument('--hidden_dims', type=int, nargs='+', help='List of hidden dimensions')
 
+    # -- set processor params
+    parser.add_argument('--gpu_mode', type=int, default=1, help='Accelerate the script using GPU.')
+
     # -- set training params
     parser.add_argument('--seed', type=int, default=5, help='Random seed.')
     parser.add_argument('--epochs', type=int, default=1, help='Number of training epochs.')
@@ -313,6 +318,10 @@ def parse_args():
 
     args = parser.parse_args()
 
+    # -- GPU settings
+    args.device = torch.device('cuda' if (bool(args.gpu_mode) and torch.cuda.is_available()) else 'cpu')
+
+    # -- set results directory
     args.res_dir = f'./results/{args.test_name}/{args.test_sub_name}/' \
         f'{datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")}_{str(randrange(80))}'
 

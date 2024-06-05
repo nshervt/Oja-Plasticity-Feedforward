@@ -186,6 +186,8 @@ def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc
 
     for x, label in test_loader:
 
+        x, label = x.to(model.device), label.to(model.device)
+
         # -- predict
         y, logits = _stateless.functional_call(model, params, x)
 
