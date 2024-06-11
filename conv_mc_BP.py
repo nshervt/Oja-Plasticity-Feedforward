@@ -67,29 +67,42 @@ class ToeplitzConv2D(nn.Module):
 
 
 class MyModel(nn.Module):
-    def __init__(self, input_size):
+    def __init__(self, args, in_channel, input_size, out_dim=10):
         super(MyModel, self).__init__()
-        self.tpz1 = ToeplitzConv2D(in_channels=input_size[0], out_channels=2, input_size=(input_size[1:]), filter_size=(5, 5))
-        self.tpz2 = ToeplitzConv2D(in_channels=2, out_channels=3, input_size=(24, 24), filter_size=(5, 5))
-        self.tpz3 = ToeplitzConv2D(in_channels=3, out_channels=3, input_size=(20, 20), filter_size=(5, 5))
-        self.fc1 = nn.Linear(3 * 256, 170, bias=False)
-        self.fc2 = nn.Linear(170, 100, bias=False)
-        self.fc3 = nn.Linear(100, 70, bias=False)
-        self.fc4 = nn.Linear(70, 30, bias=False)
-        self.fc5 = nn.Linear(30, 10, bias=False)
+        """
+            Initialize MyModel object.
+        """
+        self.L = len(args.hidden_dims)
+
+        # -- forward pathway
+        for i, (out_channel, filter_size) in enumerate(args.conv_layers_config):
+            setattr(self, f'tpz{i + 1}', ToeplitzConv2D(in_channels=in_channel, out_channels=out_channel,
+                                                        input_size=input_size, filter_size=(filter_size, filter_size)))
+            in_channel = out_channel
+            input_size = (input_size[0] - filter_size + 1, input_size[1] - filter_size + 1)
+
+        prev_dim = in_channel * input_size[0] * input_size[1]
+        for i, hidden_dim in enumerate(args.hidden_dims):
+            setattr(self, f'fc{i + 1}', nn.Linear(prev_dim, hidden_dim, bias=False))
+            prev_dim = hidden_dim
+        setattr(self, f'fc{len(args.hidden_dims) + 1}', nn.Linear(prev_dim, out_dim, bias=False))
+
         self.sopl = nn.Softplus(beta=10)
 
     def forward(self, x):
-        y1 = self.sopl(self.tpz1(x))
-        y2 = self.sopl(self.tpz2(y1))
-        y3 = self.sopl(self.tpz3(y2))
 
-        y4 = self.sopl(self.fc1(y3.view(y3.size(0), -1)))
-        y5 = self.sopl(self.fc2(y4))
-        y6 = self.sopl(self.fc3(y5))
-        y7 = self.sopl(self.fc4(y6))
+        y = [x]
+        for name, layer in self.named_children():
+            if 'tpz' in name:
+                y.append(self.sopl(layer(y[-1])))
+            elif 'fc' in name and str(1) in name:
+                y.append(self.sopl(layer(y[-1].view(y[-1].size(0), -1))))
+            elif 'fc' in name and str(self.L + 1) not in name:
+                y.append(self.sopl(layer(y[-1])))
+            elif 'fc' in name:
+                logit = layer(y[-1])
 
-        return [x, y1, y2, y3, y4, y5, y6, y7], self.fc5(y7)
+        return y, logit
 
 
 def stats(args, model, loss_func, test_loader):
@@ -143,7 +156,12 @@ def parse_args():
     parser = argparse.ArgumentParser(description=desc)
 
     # -- set model params
-    parser.add_argument('--hidden_dims', type=int, nargs='+', help='List of hidden dimensions')
+    parser.add_argument('--out_channels', type=int, nargs='+', default=[2, 3, 3],
+                        help='Number of output channels.')
+    parser.add_argument('--filter_size', type=int, nargs='+', default=[5, 5, 5],
+                        help='Filter size for convolutional layers.')
+    parser.add_argument('--hidden_dims', type=int, nargs='+', default=[170, 100, 70, 30],
+                        help='Hidden dimensions for linear layers.')
 
     # -- set processor params
     parser.add_argument('--gpu_mode', type=int, default=1, help='Accelerate the script using GPU.')
@@ -165,6 +183,9 @@ def parse_args():
 
     args = parser.parse_args()
 
+    # -- set convolutional layers config
+    args.conv_layers_config = list(zip(args.out_channels, args.filter_size))
+
     # -- GPU settings
     args.device = torch.device('cuda' if (bool(args.gpu_mode) and torch.cuda.is_available()) else 'cpu')
 
@@ -182,6 +203,10 @@ def main():
 
     # -- parse input arguments
     args = parse_args()
+
+    # -- set seeds
+    np.random.seed(args.seed)
+    torch.manual_seed(args.seed)
 
     # -- load data
     if os.path.exists('../../data'):
@@ -214,7 +239,7 @@ def main():
     test_loader = DataLoader(dataset_test, batch_size=args.n_test, sampler=test_sampler)
 
     # -- load model
-    model = MyModel(input_size=(in_channel, args.dim[0], args.dim[1]))
+    model = MyModel(args, in_channel=in_channel, input_size=args.dim)
 
     # -- optimizer settings
     loss_func = nn.CrossEntropyLoss()
@@ -266,6 +291,7 @@ def main():
         # -- log statistics
         acc, loss = stats(args, model, loss_func, test_loader)
         print(f'Epoch {i + 1}, Loss: {loss:.4f}, acc: {acc}')
+
 
 if __name__ == '__main__':
     main()
