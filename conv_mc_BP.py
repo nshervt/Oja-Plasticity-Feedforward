@@ -1,9 +1,15 @@
+import os
 import torch
-import torch.nn as nn
+import argparse
+import datetime
 import numpy as np
+import torch.nn as nn
+import torch.nn.functional as F
+
+from utils import log
+from random import randrange
 from torchvision import datasets, transforms
 from torch.utils.data import DataLoader, SubsetRandomSampler
-import matplotlib.pyplot as plt
 
 
 class ToeplitzConv2D(nn.Module):
@@ -60,108 +66,206 @@ class ToeplitzConv2D(nn.Module):
         return output
 
 
-# Define the new model function
 class MyModel(nn.Module):
-    def __init__(self, in_channels, out_channels, input_size, filter_size):
+    def __init__(self, input_size):
         super(MyModel, self).__init__()
-        self.tpz1 = ToeplitzConv2D(in_channels, out_channels, input_size, filter_size)
+        self.tpz1 = ToeplitzConv2D(in_channels=input_size[0], out_channels=2, input_size=(input_size[1:]), filter_size=(5, 5))
+        self.tpz2 = ToeplitzConv2D(in_channels=2, out_channels=3, input_size=(24, 24), filter_size=(5, 5))
+        self.tpz3 = ToeplitzConv2D(in_channels=3, out_channels=3, input_size=(20, 20), filter_size=(5, 5))
+        self.fc1 = nn.Linear(3 * 256, 170, bias=False)
+        self.fc2 = nn.Linear(170, 100, bias=False)
+        self.fc3 = nn.Linear(100, 70, bias=False)
+        self.fc4 = nn.Linear(70, 30, bias=False)
+        self.fc5 = nn.Linear(30, 10, bias=False)
         self.sopl = nn.Softplus(beta=10)
 
     def forward(self, x):
-        output = self.tpz1(x)
-        return self.sopl(output)
+        y1 = self.sopl(self.tpz1(x))
+        y2 = self.sopl(self.tpz2(y1))
+        y3 = self.sopl(self.tpz3(y2))
+
+        y4 = self.sopl(self.fc1(y3.view(y3.size(0), -1)))
+        y5 = self.sopl(self.fc2(y4))
+        y6 = self.sopl(self.fc3(y5))
+        y7 = self.sopl(self.fc4(y6))
+
+        return [x, y1, y2, y3, y4, y5, y6, y7], self.fc5(y7)
 
 
-def stats(model, w, test_loader):
+def stats(args, model, loss_func, test_loader):
     """
     Compute statistics
     """
-    # -- load test data
-    x, test_label = next(iter(test_loader))
+    with torch.no_grad():
+        x, test_label = next(iter(test_loader))
 
-    # -- resize input
-    out_channels, out_dim, _ = w.size()
-    batch_size, in_channels, input_height, input_width = x.size()
-    x = x.view(batch_size, in_channels * input_height * input_width)
+        x = x.view(x.size(0), -1)
+        hidden, logits = model(x)
 
-    # -- forward pass
-    y = model(x)
+        # -- fetch activation
+        activation = [*hidden, F.softmax(logits, dim=1)]
 
-    # -- compute reconstruction error
-    rec_err_a = []
-    for out_ch in range(out_channels):
-        rec_err_a.append(((x - torch.matmul(y[:, out_ch, :], w[out_ch])).norm(dim=1) ** 2).mean().item())
-        # rec_err_b = ((torch.matmul(x, w.permute(0, 2, 1)) - torch.matmul(y,
-        # torch.matmul(w, w.permute(0, 2, 1)))).norm(dim=1) ** 2).mean().item()
+        # -- compute accuracy
+        pred = F.softmax(logits, dim=1).argmax(dim=1)
+        acc = torch.eq(pred, test_label).sum().item() / len(test_label)
+        log([acc], f'{args.res_dir}/acc.txt')
 
-    # -- compute activation statistics
-    y_norm_chnl = [y_.norm(dim=1).mean().item() for y_ in [x, *[y[:, out_ch, :] for out_ch in range(out_channels)]]]
+        # -- compute loss
+        loss = loss_func(logits, test_label)
+        log([loss.item()], f'{args.res_dir}/loss.txt')
 
-    return rec_err_a, y_norm_chnl
+        # -- compute Oja's reconstruction error
+        rec_err_a = []
+        for idx, (name, m) in enumerate(model.named_children()):
+            if isinstance(m, ToeplitzConv2D):
+                for out_ch in range(m.out_channels):
+                    rec_err_a.append(((activation[idx].view(activation[idx].size(0), -1) -
+                                       torch.matmul(activation[idx + 1][:, out_ch, :],
+                                                    m.weight[out_ch])).norm(dim=1) ** 2).mean().item())
+            elif isinstance(m, nn.Linear):
+                rec_err_a.append(((activation[idx].view(activation[idx].size(0), -1) -
+                                   torch.matmul(activation[idx + 1], m.weight)).norm(dim=1) ** 2).mean().item())
+        log(rec_err_a, f'{args.res_dir}/rec_err_a.txt')
+
+        # -- compute activation statistics
+        norm = [item for sublist in [y.norm(dim=y.dim() - 1).mean(dim=0).tolist() for y in activation] for item in
+                (sublist if isinstance(sublist, list) else [sublist])]
+        log(norm, f'{args.res_dir}/norm.txt')
+
+        return acc, loss.item()
 
 
-# -- params
-Theta = 0.01
-n_train, n_test = 5000, 10
+def parse_args():
+    """
+        Parses the input arguments
+    """
+    desc = "Pytorch implementation."
+    parser = argparse.ArgumentParser(description=desc)
 
-# -- load data
-inp_h, inp_w = 7, 7
-data_dir = '../../data'
-transform = transforms.Compose([transforms.Resize((inp_h, inp_w)), transforms.ToTensor()])
-dataset_train = datasets.MNIST(data_dir, train=True, download=False, transform=transform)
-dataset_test = datasets.MNIST(data_dir, train=False, download=False, transform=transform)
-train_sampler = SubsetRandomSampler(np.random.choice(range(50000), n_train, False))
-test_sampler = SubsetRandomSampler(np.random.choice(range(10000), n_test, False))
-train_loader = DataLoader(dataset_train, batch_size=1, sampler=train_sampler)
-test_loader = DataLoader(dataset_test, batch_size=n_test, sampler=test_sampler)
+    # -- set model params
+    parser.add_argument('--hidden_dims', type=int, nargs='+', help='List of hidden dimensions')
 
-# -- define model
-model = MyModel(in_channels=1, out_channels=2, input_size=(inp_h, inp_w), filter_size=(3, 3))
+    # -- set processor params
+    parser.add_argument('--gpu_mode', type=int, default=1, help='Accelerate the script using GPU.')
 
-# -- training loop
-rec_err_a_ch1, rec_err_a_ch2, y_norm_flat, y_norm_chnl = [], [], [], []
-for i, (input_tensor, labels) in enumerate(train_loader):
-    # -- resize input  # fixme: maybe only combine H & W here and combine C & HW inside the layer.
-    batch_size, in_channels, input_height, input_width = input_tensor.size()
-    input_tensor_flat = input_tensor.view(batch_size, in_channels * input_height * input_width)
+    # -- set training params
+    parser.add_argument('--seed', type=int, default=5, help='Random seed.')
+    parser.add_argument('--epochs', type=int, default=1, help='Number of training epochs.')
+    parser.add_argument('--n_train', type=int, default=5000, help='.')
+    parser.add_argument('--n_test', type=int, default=100, help='.')
+    parser.add_argument('--database', type=str, default='FashionMNIST', help='Training database.')
+    parser.add_argument('--dim', type=float, nargs=2, default=[28, 28], help='Input dimension.')
 
-    # -- forward pass
-    output = model(input_tensor_flat)
+    # -- set plasticity params
+    parser.add_argument('--Theta', type=float, nargs='*', default=[0.001], help='Plasticity hyper-parameters.')
 
-    # -- apply Oja's subspace rule
-    for idx, (name, m) in enumerate(model.named_modules()):
-        if isinstance(m, ToeplitzConv2D):
-            for out_ch in range(m.out_channels):
-                m.weight.data[out_ch] += Theta * (torch.matmul(output[:, out_ch, :].T, input_tensor_flat) -
-                                          torch.matmul(torch.matmul(output[:, out_ch, :].T, output[:, out_ch, :]),
-                                                       m.weight.data[out_ch]))
-                m.weight.data[out_ch] *= m.weight.mask[out_ch]
+    # -- set save directory
+    parser.add_argument('--test_name', type=str, default='Toeplitz_conv2D', help='.')
+    parser.add_argument('--test_sub_name', type=str, default='Test_1', help='.')
 
-    # view the weights
-    if i % 200 == 0 and i < 1700:
-        plt.subplot(1, 2, 1)
-        plt.imshow(model.tpz1.weight[0].detach().numpy(), vmin=-0.7, vmax=0.7)
-        plt.subplot(1, 2, 2)
-        plt.imshow(model.tpz1.weight[1].detach().numpy(), vmin=-0.7, vmax=0.7)
-        plt.show()
-        plt.close()
+    args = parser.parse_args()
 
-    # -- compute statistics
-    my_stats = stats(model, model.tpz1.weight.data, test_loader)
-    rec_err_a_ch1.append(my_stats[0][0])
-    rec_err_a_ch2.append(my_stats[0][1])
-    y_norm_chnl.append(my_stats[1])
+    # -- GPU settings
+    args.device = torch.device('cuda' if (bool(args.gpu_mode) and torch.cuda.is_available()) else 'cpu')
 
-plt.plot(rec_err_a_ch1, label='Reconstruction Error Channel 1')
-plt.plot(rec_err_a_ch2, label='Reconstruction Error Channel 2')
-plt.legend()
-plt.show()
-plt.close()
+    # -- set results directory
+    args.res_dir = f'./results/{args.test_name}/{args.test_sub_name}/' \
+        f'{datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")}_{str(randrange(80))}'
 
-plt.plot(np.array(y_norm_chnl)[:, 0], label='Activation Norm per Channel')
-plt.plot(np.array(y_norm_chnl)[:, 1], label='Activation Norm per Channel')
-plt.plot(np.array(y_norm_chnl)[:, 2], label='Activation Norm per Channel')
-plt.legend()
-plt.show()
-plt.close()
+    if not os.path.exists(args.res_dir):
+        os.makedirs(args.res_dir)
 
+    return args
+
+
+def main():
+
+    # -- parse input arguments
+    args = parse_args()
+
+    # -- load data
+    if os.path.exists('../../data'):
+        data_dir = '../../data'
+    elif os.path.exists('../MetaPlasticity/data'):
+        data_dir = '../MetaPlasticity/data'
+    else:
+        raise ValueError('data directory not found')
+
+    transform = transforms.Compose([transforms.Resize((args.dim[0], args.dim[1])), transforms.ToTensor()])
+
+    if args.database == 'CIFAR10':
+        in_channel = 3
+        dataset_train = datasets.CIFAR10(data_dir, train=True, download=False, transform=transform)
+        dataset_test = datasets.CIFAR10(data_dir, train=False, download=False, transform=transform)
+    elif args.database == 'FashionMNIST':
+        in_channel = 1
+        dataset_train = datasets.FashionMNIST(data_dir, train=True, download=False, transform=transform)
+        dataset_test = datasets.FashionMNIST(data_dir, train=False, download=False, transform=transform)
+    elif args.database == 'MNIST':
+        in_channel = 1
+        dataset_train = datasets.MNIST(data_dir, train=True, download=False, transform=transform)
+        dataset_test = datasets.MNIST(data_dir, train=False, download=False, transform=transform)
+    else:
+        raise ValueError(f'Unknown database: {args.database}')
+
+    train_sampler = SubsetRandomSampler(np.random.choice(range(50000), args.n_train, False))
+    test_sampler = SubsetRandomSampler(np.random.choice(range(10000), args.n_test, False))
+    train_loader = DataLoader(dataset_train, batch_size=1, sampler=train_sampler)
+    test_loader = DataLoader(dataset_test, batch_size=args.n_test, sampler=test_sampler)
+
+    # -- load model
+    model = MyModel(input_size=(in_channel, args.dim[0], args.dim[1]))
+
+    # -- optimizer settings
+    loss_func = nn.CrossEntropyLoss()
+    optim = torch.optim.Adam(model.parameters(), lr=args.Theta[0])
+
+    # -- training loop
+    for i, (input_tensor, labels) in enumerate(train_loader):
+        # -- resize input
+        batch_size, in_channels, input_height, input_width = input_tensor.size()
+        input_tensor_flat = input_tensor.view(batch_size, in_channels * input_height * input_width)
+
+        # -- forward pass
+        hidden, logits = model(input_tensor_flat)
+        activation = [*hidden, F.softmax(logits, dim=1)]
+
+        # -- compute loss
+        loss = loss_func(logits, labels)
+
+        # -- backpropagation
+        optim.zero_grad()
+        loss.backward()
+
+        # -- mask toeplitz weight gradients
+        for idx, (name, m) in enumerate(model.named_modules()):
+            if isinstance(m, ToeplitzConv2D):
+                for out_ch in range(m.out_channels):
+                    m.weight.grad[out_ch] *= m.weight.mask[out_ch]
+
+        # -- apply Oja's subspace rule
+        if len(args.Theta) > 1:
+            for idx, (name, m) in enumerate(model.named_children()):
+                if isinstance(m, ToeplitzConv2D):
+                    for out_ch in range(m.out_channels):
+                        m.weight.data[out_ch] += \
+                            (args.Theta[1] * (torch.matmul(activation[idx+1][:, out_ch, :].T,
+                                                           activation[idx].view(activation[idx].size(0), -1)) -
+                                              torch.matmul(torch.matmul(activation[idx+1][:, out_ch, :].T,
+                                                                        activation[idx+1][:, out_ch, :]),
+                                                           m.weight.data[out_ch])))
+                        m.weight.data[out_ch] *= m.weight.mask[out_ch]
+                elif isinstance(m, nn.Linear):
+                    m.weight.data += args.Theta[1] * (torch.matmul(activation[idx+1].T, activation[idx].view(activation[idx].size(0), -1)) -
+                                                      torch.matmul(torch.matmul(activation[idx+1].T, activation[idx+1]),
+                                                                   m.weight.data))
+
+        # -- update weights
+        optim.step()
+
+        # -- log statistics
+        acc, loss = stats(args, model, loss_func, test_loader)
+        print(f'Epoch {i + 1}, Loss: {loss:.4f}, acc: {acc}')
+
+if __name__ == '__main__':
+    main()
