@@ -196,6 +196,11 @@ def parse_args():
     if not os.path.exists(args.res_dir):
         os.makedirs(args.res_dir)
 
+    # -- store settings
+    with open(f'{args.res_dir}/args.txt', 'w') as fp:
+        for item in vars(args).items():
+            fp.write(f'{item[0]} : {item[1]}\n')
+
     return args
 
 
