@@ -150,7 +150,7 @@ class Train:
         # -- training settings
         self.epochs = args.epochs
 
-        # -- optimizer settings
+        # -- optim settings
         self.fbk = args.fbk
         self.OptimAdpt = MyOptimizer(generic_rule, args.vec, self.fbk, args.Theta)
         self.loss_func = nn.CrossEntropyLoss()

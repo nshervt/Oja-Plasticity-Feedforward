@@ -75,7 +75,7 @@ def generic_rule(activation, e, params, feedback, Theta, vec, fbk):
 class MyOptimizer:
     def __init__(self, update_rule, vec, fbk, Theta):
         """
-            Initialize the optimizer
+            Initialize the optim
 
         :param update_rule: (function) weight update function,
         :param vec: (list) vector of plasticity rule indices. It determines which plasticity

@@ -5,7 +5,7 @@ import torch
 import numpy as np
 import matplotlib.pyplot as plt
 import sys
-from torchviz import make_dot
+# from torchviz import make_dot
 from torch.nn import functional as F
 from torch.nn.utils import stateless
 from sklearn.metrics.pairwise import cosine_similarity
