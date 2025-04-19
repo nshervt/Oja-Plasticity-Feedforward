@@ -7,7 +7,7 @@ import matplotlib.pyplot as plt
 import sys
 from torchviz import make_dot
 from torch.nn import functional as F
-from torch.nn.utils import _stateless
+from torch.nn.utils import stateless
 from sklearn.metrics.pairwise import cosine_similarity
 from scipy.stats import kurtosis, skew
 from contextlib import contextmanager
@@ -112,7 +112,7 @@ def my_profiler(function_name='.', quit_code=True):
 
 def e_y_func(x, label, model, params, W, Beta):
     # -- compute activations
-    y, logits = _stateless.functional_call(model, params, x)
+    y, logits = stateless.functional_call(model, params, x)
 
     # -- compute errors (BP)
     e_sym = [F.softmax(logits) - F.one_hot(label, num_classes=logits.shape[1])]

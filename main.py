@@ -9,7 +9,7 @@ import numpy as np
 
 from torch import nn
 from random import randrange
-from torch.nn.utils import _stateless
+from torch.nn.utils import stateless
 from torch.utils.data import DataLoader
 from torchvision import datasets, transforms
 from torch.utils.data.sampler import SubsetRandomSampler
@@ -252,7 +252,7 @@ class Train:
 
                 # -- predict
                 with torch.no_grad():
-                    y, logits = _stateless.functional_call(self.model, params, x)
+                    y, logits = stateless.functional_call(self.model, params, x)
 
                 # -- update network params
                 self.OptimAdpt(params, logits, label, y, self.model.Beta)
