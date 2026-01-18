@@ -151,39 +151,6 @@ def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc
     """
         Compute statistics for the model.
     """
-    '''
-    """ 
-        batching test
-    """
-    with torch.no_grad():
-        # -- compute gradient for whole dataset
-        W = {k: v for k, v in params.items() if 'fd' in k}
-        e_sym, activation = e_y_func(*next(iter(train_loader)), model, params, W, Beta)
-        for _ in range(len(train_loader) - 1):
-            # -- compute activations and errors
-            e_sym_, activation_ = e_y_func(*next(iter(train_loader)), model, params, W, Beta)
-
-            # -- concatenate activations and errors
-            e_sym = [torch.cat((e1, e2)) for e1, e2 in zip(e_sym, e_sym_)]
-            activation = [torch.cat((a1, a2)) for a1, a2 in zip(activation, activation_)]
-
-        # -- compute gradients (BP update) based on the whole dataset
-        total_grad = [torch.matmul(e_post.T, y_pre) for y_pre, e_post in zip(activation, e_sym[1:])]
-
-        # -- compute the gradient based on the current training data
-        e_sym, activation = e_y_func(x, label, model, params, W, Beta)
-        batch_grad = [torch.matmul(e_post.T, y_pre) for y_pre, e_post in zip(activation, e_sym[1:])]
-
-        # -- compute the BP+Oja update based on the current training data
-        batch_oja = [torch.matmul(y_post.T, y_pre) - torch.matmul(torch.matmul(y_post.T, y_post), w)
-                     for y_pre, y_post, w in zip(activation[:-1], activation[1:], W.values())]
-        batch_BPOja = [-Theta[0] * BP - Theta[2] * Oja for BP, Oja in zip(batch_grad, batch_oja)]
-
-        # -- compute the angle between the BP (negative grad) and BP+Oja updates on the whole dataset
-        log([measure_angle(v1.flatten(), - v2.flatten()) for v1, v2 in zip(batch_BPOja, total_grad)],
-            f'{res_dir}/BP_BPOja_angle.txt')
-    '''
-
     for x, label in test_loader:
 
         x, label = x.to(model.device), label.to(model.device)
@@ -218,18 +185,6 @@ def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc
             log([compute_forward_correlation(w) for w in W.values()], f'{res_dir}/backward_corr.txt')
 
             '''
-            # -- compute and store absolute value of the activation node's kurtosis (first 20 nodes at each layer)
-            log([sum(abs(kurtosis(y_, axis=0))).item() for y_ in y], f'{res_dir}/y_krt_cnt_fnc.txt')
-            '''
-
-            '''
-            # -- compute and store activation node stats (first 20 nodes at each layer)
-            for i in range(20):
-                log([y_.mean(dim=0)[i].item() for y_ in y], f'{res_dir}/y_mean_node_{i}.txt')
-                log([y_.std(dim=0)[i].item() for y_ in y], f'{res_dir}/y_std_node_{i}.txt')
-            '''
-
-            '''
             """ 
                 Activation stats
 
@@ -239,8 +194,6 @@ def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc
             """
             log([y_.mean().item() for y_ in [*y, F.softmax(logits, dim=1)]], f'{res_dir}/y_mean.txt')
             log([torch.var(y_) for y_ in [*y, F.softmax(logits, dim=1)]], f'{res_dir}/y_var.txt')
-            log([skew(y_, axis=None) for y_ in [*y, F.softmax(logits, dim=1)]], f'{res_dir}/y_skew.txt')
-            log([kurtosis(y_, axis=None) for y_ in [*y, F.softmax(logits, dim=1)]], f'{res_dir}/y_kurt.txt')
             log([y_.norm(dim=1).mean().item() for y_ in [*y, F.softmax(logits, dim=1)]], f'{res_dir}/y_norm.txt')
             log([y_.std(dim=1).mean().item() for y_ in [*y, F.softmax(logits, dim=1)]], f'{res_dir}/y_std.txt')
 
@@ -263,8 +216,6 @@ def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc
 
             log([e_.mean().item() for e_ in e], f'{res_dir}/e_mean.txt')
             log([torch.var(e_) for e_ in e], f'{res_dir}/e_var.txt')
-            log([skew(e_, axis=None) for e_ in e], f'{res_dir}/e_skew.txt')
-            log([kurtosis(e_, axis=None) for e_ in e], f'{res_dir}/e_kurt.txt')
             log([e_.norm(dim=1).mean().item() for e_ in e], f'{res_dir}/e_norm.txt')
             log([e_.std(dim=1).mean().item() for e_ in e], f'{res_dir}/e_std.txt')
 
@@ -298,64 +249,7 @@ def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc
             log([((torch.matmul(activation[i], w.T) - torch.matmul(torch.matmul(activation[i+1], w), w.T)).norm(dim=1)
                   ** 2).mean() for i, w in enumerate(W.values())], f'{res_dir}/oja_err.txt')
 
-            """
-               Weight updates
-            
-            Compute the weight updates for all layers based on each test mini-batch (size=1).
-            """
-            # -- compute gradient/psuedo updates
-            if fbk == 'fix':
-                w_update = [torch.stack([torch.matmul(e_.unsqueeze(dim=0).T, y_.unsqueeze(dim=0)) for e_, y_ in
-                                         zip(e_post, y_pre)]) for e_post, y_pre in zip(e[1:], y)]
-            elif fbk == 'sym':
-                w_update = [torch.stack([torch.matmul(e_.unsqueeze(dim=0).T, y_.unsqueeze(dim=0)) for e_, y_ in
-                                         zip(e_post, y_pre)]) for e_post, y_pre in zip(e_sym[1:], y)]
-
-            # -- store mean, std, and norm of weight grads
-            log([(- Theta[0] * w_).mean(dim=(1, 2)).mean().item() for w_ in w_update], f'{res_dir}/wgrad_mean.txt')
-            log([(- Theta[0] * w_).var(dim=(1, 2)).mean().item() for w_ in w_update], f'{res_dir}/wgrad_var.txt')
-            log([(- Theta[0] * w_).norm(dim=(1, 2)).mean().item() for w_ in w_update], f'{res_dir}/wgrad_norm.txt')
-            log([(- Theta[0] * w_).std(dim=(1, 2)).mean().item() for w_ in w_update], f'{res_dir}/wgrad_std.txt')
-
-            # -- Oja's rule
-            if '9' in vec:
-                oja = [torch.stack([torch.matmul(y_post_.unsqueeze(dim=0).T, y_pre_.unsqueeze(dim=0)) -
-                                    torch.matmul(torch.matmul(y_post_.unsqueeze(dim=0).T, y_post_.unsqueeze(dim=0)), w)
-                                    for y_pre_, y_post_ in zip(y_pre, y_post)])
-                       for y_pre, y_post, w in zip(y, [*y[1:], F.softmax(logits, dim=1)], W.values())]
-
-                w_update = [- Theta[0] * dw_ - Theta[2] * oja_ for dw_, oja_ in zip(w_update, oja)]
-
-                # -- store mean, std, and norm of weight grads
-                log([dw_.mean(dim=(1, 2)).mean().item() for dw_ in w_update], f'{res_dir}/dw_mean.txt')
-                log([dw_.var(dim=(1, 2)).mean().item() for dw_ in w_update], f'{res_dir}/dw_var.txt')
-                log([dw_.norm(dim=(1, 2)).mean().item() for dw_ in w_update], f'{res_dir}/dw_norm.txt')
-                log([dw_.std(dim=(1, 2)).mean().item() for dw_ in w_update], f'{res_dir}/dw_std.txt')
-                
             '''
-    '''
-    """
-        Confusion
-    
-    Compute the confusion measure at the current iteration.
-    """
-    with torch.no_grad():
-        confusion = []
-        for i, dw_ in enumerate(w_update):
-            # -- compute pairwise cosine similarities
-            a = torch.tensor(cosine_similarity(dw_.reshape(len(x), -1), dw_.reshape(len(x), -1)))
-
-            # -- store upper triangular elements
-            confusion.append(torch.tensor([a[j, k] for j in range(a.shape[0]) for k in range(j+1, a.shape[1])]))
-
-            # -- store cosine similarities
-            if save_dist:
-                log(confusion[-1], f'{res_dir}/conf_l{i+1}.txt')
-
-        # -- compute min
-        log([torch.min(c_) for c_ in confusion], f'{res_dir}/conf_min.txt')
-        log([torch.mean(c_) for c_ in confusion], f'{res_dir}/conf_avg.txt')
-    '''
 
     return loss, acc
 
@@ -524,15 +418,6 @@ class Plot:
         # -- Plot orthonormality and Oja's error
         self.plot_stats('oja_err', label_func_w, f'Distance from Oja,s solution', ylim=[0, 100])
         self.plot_stats('orth_err', label_func_w, f'Orthonormality error of weight matrices', ylim=[0, 15])
-
-        """ batching test
-        # -- Plot angle between BP (whole dataset) and BP+Oja (current batch)
-        self.plot_stats('BP_BPOja_angle', label_func_w, 'BP_BPOja_angle', ylim=[0, 110])
-        """
-
-        # -- confusion
-        self.plot_stats('conf_min', label_func_w, f'Confusion (minimum)', ylim=None)
-        self.plot_stats('conf_avg', label_func_w, f'Confusion (average)', ylim=None)
         '''
 
 
