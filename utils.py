@@ -168,28 +168,6 @@ def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc
 
             log([e_.norm(dim=1).mean().item() for e_ in e], f'{res_dir}/e_norm.txt')
 
-            W = {k: v for k, v in params.items() if 'fd' in k}
-
-            """
-                orthonormality error 
-
-            Measure the orthonormality error ||wwT-I|| for the weight matrices of all
-            layers.
-            """
-            orth_err = []
-            for w in W.values():
-                orth_err.append((torch.matmul(w, w.T) - torch.eye(w.shape[0])).norm())
-            log(orth_err, f'{res_dir}/orth_err.txt')
-
-            """ 
-                Oja's error
-
-            Measure deviation from the stable solution of the Oja's rule.
-            """
-            activation = [*y, F.softmax(logits, dim=1)]
-            log([((torch.matmul(activation[i], w.T) - torch.matmul(torch.matmul(activation[i+1], w), w.T)).norm(dim=1)
-                  ** 2).mean() for i, w in enumerate(W.values())], f'{res_dir}/oja_err.txt')
-
             '''
 
     return loss, acc
