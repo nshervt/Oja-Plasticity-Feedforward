@@ -158,49 +158,17 @@ def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc
                 log(EV, f'{res_dir}/EVs_{i + 1}.txt')
 
             '''
-            """ 
-                Activation stats
-
-            Computes and stores the activation distribution statistics, including 
-            the mean, variance, skewness, and kurtosis. Additionally, it calculates 
-            the mean standard deviation and mean norm over the mini-batch.
-            """
-            log([y_.mean().item() for y_ in [*y, F.softmax(logits, dim=1)]], f'{res_dir}/y_mean.txt')
-            log([torch.var(y_) for y_ in [*y, F.softmax(logits, dim=1)]], f'{res_dir}/y_var.txt')
             log([y_.norm(dim=1).mean().item() for y_ in [*y, F.softmax(logits, dim=1)]], f'{res_dir}/y_norm.txt')
-            log([y_.std(dim=1).mean().item() for y_ in [*y, F.softmax(logits, dim=1)]], f'{res_dir}/y_std.txt')
 
-            """
-                Modulatory signal stats
-                
-            Computes and stores the modulatory signal (errors) distribution 
-            statistics, including the mean, variance, skewness, and kurtosis. 
-            Additionally, it calculates the mean standard deviation and mean 
-            norm over the mini-batch.
-
-            Furthermore, it computes the angle between the modulatory signal (error)
-            in the test and its corresponding backproped counterpart. 
-            """
             # -- compute modulatory signals
             feedback = {k: v for k, v in params.items() if 'fk' in k}
             e = [F.softmax(logits) - F.one_hot(label, num_classes=logits.shape[1])]
             for y_, i in zip(reversed(y), reversed(list(feedback))):
                 e.insert(0, torch.matmul(e[0], feedback[i]) * (1 - torch.exp(-Beta * y_)))
 
-            log([e_.mean().item() for e_ in e], f'{res_dir}/e_mean.txt')
-            log([torch.var(e_) for e_ in e], f'{res_dir}/e_var.txt')
             log([e_.norm(dim=1).mean().item() for e_ in e], f'{res_dir}/e_norm.txt')
-            log([e_.std(dim=1).mean().item() for e_ in e], f'{res_dir}/e_std.txt')
 
-            # -- compute backprop modulatory signals
-            e_sym = [e[-1]]
             W = {k: v for k, v in params.items() if 'fd' in k}
-
-            for y_, i in zip(reversed(y), reversed(list(W))):
-                e_sym.insert(0, torch.matmul(e_sym[0], W[i]) * (1 - torch.exp(-Beta * y_)))
-
-            log([measure_angle(e_FA.mean(dim=0), e_BP.mean(dim=0)) for e_FA, e_BP in zip(e, e_sym)],
-                f'{res_dir}/e_ang.txt')
 
             """
                 orthonormality error 
