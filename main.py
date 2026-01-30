@@ -139,6 +139,7 @@ class Train:
         self.train_loader = DataLoader(dataset_train, batch_size=args.batch_size, sampler=train_sampler)
         test_sampler = SubsetRandomSampler(np.random.choice(range(10000), args.n_test, False))
         self.test_loader = DataLoader(dataset_test, batch_size=args.n_test, sampler=test_sampler)
+        self.test_x, self.test_label = next(iter(self.test_loader))
 
         # todo: #-- processor params
         self.device = args.device
@@ -258,9 +259,9 @@ class Train:
                 self.OptimAdpt(params, logits, label, y, self.model.Beta)
 
                 # -- stats
-                loss, acc = stats(self.test_loader, self.train_loader, self.model, self.loss_func, self.res_dir, params,
+                loss, acc = stats(self.test_x, self.test_label, self.train_loader, self.model, self.loss_func, self.res_dir, params,
                                   self.model.Beta, bc_idx, self.Theta, self.vec, self.fbk, x, label,
-                                  bc_idx == len(self.train_loader)-1)
+                                  bc_idx == len(self.train_loader)-1, self.device)
 
                 print(f'Iteration {bc_idx}: loss = {loss}, acc = {acc} ')
 

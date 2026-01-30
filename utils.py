@@ -124,51 +124,49 @@ def compute_EVs(EVs, obs, i):
     return EVs
 
 
-def stats(test_loader, train_loader, model, loss_func, res_dir, params, Beta, bc_idx, Theta, vec, fbk, x, label,
-          save_dist):
+def stats(test_x, test_label, train_loader, model, loss_func, res_dir, params, Beta, bc_idx, Theta, vec, fbk, x, label,
+          save_dist, device):
     """
         Compute statistics for the model.
     """
-    for x, label in test_loader:
+    x, label = test_x.to(device), test_label.to(device)
 
-        x, label = x.to(model.device), label.to(model.device)
+    # -- predict
+    y, logits = stateless.functional_call(model, params, x)
 
-        # -- predict
-        y, logits = _stateless.functional_call(model, params, x)
+    # -- accuracy
+    pred = F.softmax(logits, dim=1).argmax(dim=1)
+    acc = torch.eq(pred, label).sum().item() / len(label)
 
-        # -- accuracy
-        pred = F.softmax(logits, dim=1).argmax(dim=1)
-        acc = torch.eq(pred, label).sum().item() / len(label)
+    # -- loss
+    loss = loss_func(logits, label.ravel())
 
-        # -- loss
-        loss = loss_func(logits, label.ravel())
+    with torch.no_grad():
 
-        with torch.no_grad():
+        # -- compute activations
+        activation = [*y, F.softmax(logits, dim=1)]
 
-            # -- compute activations
-            activation = [*y, F.softmax(logits, dim=1)]
+        # -- compute explained variance (EV) for hidden activations
+        EVs = {}
+        for i, y_ in enumerate(activation[1:-1]):
+            EVs = compute_EVs(EVs, y_, i)
 
-            # -- compute explained variance (EV) for hidden activations
-            EVs = {}
-            for i, y_ in enumerate(activation[1:-1]):
-                EVs = compute_EVs(EVs, y_, i)
+        # -- store EVs
+        for i, EV in enumerate(EVs.values()):
+            log(EV, f'{res_dir}/EVs_{i + 1}.txt')
 
-            # -- store EVs
-            for i, EV in enumerate(EVs.values()):
-                log(EV, f'{res_dir}/EVs_{i + 1}.txt')
+        '''
+        log([y_.norm(dim=1).mean().item() for y_ in [*y, F.softmax(logits, dim=1)]], f'{res_dir}/y_norm.txt')
 
-            '''
-            log([y_.norm(dim=1).mean().item() for y_ in [*y, F.softmax(logits, dim=1)]], f'{res_dir}/y_norm.txt')
+        # -- compute modulatory signals
+        feedback = {k: v for k, v in params.items() if 'fk' in k}
+        e = [F.softmax(logits) - F.one_hot(label, num_classes=logits.shape[1])]
+        for y_, i in zip(reversed(y), reversed(list(feedback))):
+            e.insert(0, torch.matmul(e[0], feedback[i]) * (1 - torch.exp(-Beta * y_)))
 
-            # -- compute modulatory signals
-            feedback = {k: v for k, v in params.items() if 'fk' in k}
-            e = [F.softmax(logits) - F.one_hot(label, num_classes=logits.shape[1])]
-            for y_, i in zip(reversed(y), reversed(list(feedback))):
-                e.insert(0, torch.matmul(e[0], feedback[i]) * (1 - torch.exp(-Beta * y_)))
+        log([e_.norm(dim=1).mean().item() for e_ in e], f'{res_dir}/e_norm.txt')
 
-            log([e_.norm(dim=1).mean().item() for e_ in e], f'{res_dir}/e_norm.txt')
-
-            '''
+        '''
 
     return loss, acc
 
