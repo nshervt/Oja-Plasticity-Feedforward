@@ -125,7 +125,7 @@ def compute_EVs(EVs, obs, i):
 
 
 def stats(test_x, test_label, train_loader, model, loss_func, res_dir, params, Beta, bc_idx, Theta, vec, fbk, x, label,
-          save_dist, device):
+          save_dist, device, OptimAdpt):
     """
         Compute statistics for the model.
     """
@@ -145,6 +145,28 @@ def stats(test_x, test_label, train_loader, model, loss_func, res_dir, params, B
 
         # -- compute activations
         activation = [*y, F.softmax(logits, dim=1)]
+        W = {k: v for k, v in params.items() if 'fd' in k}
+
+        """ Compute update magnitudes """
+        if True:
+            # -- error signal
+            feedback = {k: v for k, v in params.items() if 'fk' in k}
+            e = OptimAdpt.error_signal(logits, label, y, feedback, Beta)
+        if True:
+            dW_BP_norm, dW_oja_norm, dW_norm = [], [], []
+            for i, w_ in enumerate(W.values()):
+                dW_BP = torch.matmul(e[i + 1].T, activation[i])
+                dW_oja = (torch.matmul(activation[i + 1].T, activation[i]) -
+                          torch.matmul(torch.matmul(activation[i + 1].T, activation[i + 1]), w_))
+                dW = - Theta[0] * dW_BP - Theta[2] * dW_oja
+
+                dW_BP_norm.append(abs(Theta[0]) * torch.norm(dW_BP).item())
+                dW_oja_norm.append(abs(Theta[2]) * torch.norm(dW_oja).item())
+                dW_norm.append(torch.norm(dW).item())
+
+            log(dW_BP_norm, f'{res_dir}/dW_BP_norm.txt')
+            log(dW_oja_norm, f'{res_dir}/dW_oja_norm.txt')
+            log(dW_norm, f'{res_dir}/dW_norm.txt')
 
         # -- compute explained variance (EV) for hidden activations
         EVs = {}

@@ -261,7 +261,7 @@ class Train:
                 # -- stats
                 loss, acc = stats(self.test_x, self.test_label, self.train_loader, self.model, self.loss_func, self.res_dir, params,
                                   self.model.Beta, bc_idx, self.Theta, self.vec, self.fbk, x, label,
-                                  bc_idx == len(self.train_loader)-1, self.device)
+                                  bc_idx == len(self.train_loader)-1, self.device, self.OptimAdpt)
 
                 print(f'Iteration {bc_idx}: loss = {loss}, acc = {acc} ')
 
