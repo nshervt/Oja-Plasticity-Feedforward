@@ -265,7 +265,7 @@ class Train:
 
                 print(f'Iteration {bc_idx}: loss = {loss}, acc = {acc} ')
 
-                log([loss.detach().numpy()], f'{self.res_dir}/loss.txt')
+                log([loss.detach().cpu().numpy()], f'{self.res_dir}/loss.txt')
                 log([acc], f'{self.res_dir}/acc.txt')
 
         self.plot()
