@@ -15,7 +15,7 @@ from torchvision import datasets, transforms
 from torch.utils.data.sampler import SubsetRandomSampler
 
 from optim import MyOptimizer, generic_rule
-from utils import log, measure_angle, stats, Plot
+from utils import log, measure_angle, stats
 
 warnings.simplefilter(action='ignore', category=UserWarning)
 
@@ -161,7 +161,6 @@ class Train:
         # -- logging settings
         self.res_dir = args.res_dir
         self.test_name = args.test_name
-        self.plot = Plot(self.res_dir)
 
     def load_model(self, dim, in_channel, hidden_dims):
         """
@@ -267,8 +266,6 @@ class Train:
 
                 log([loss.detach().cpu().numpy()], f'{self.res_dir}/loss.txt')
                 log([acc], f'{self.res_dir}/acc.txt')
-
-        self.plot()
 
 
 def parse_args():
