@@ -185,4 +185,25 @@ def stats(test_x, test_label, train_loader, model, loss_func, res_dir, params, B
                 EVs = compute_EVs(EVs, y_, i)
                 log(EVs[f'layer{i}'], f'{res_dir}/EVs_{i}.txt')
 
+            """ compute reconstructed activation EVs """
+            R_stars = {}
+            for j in range(len(activation) - 1):
+                # Compute the closed-form solution:
+                # R_star = (H_j^T H_{j+1}) (H_{j+1}^T H_{j+1})^{-1}
+                R_star = torch.matmul(
+                    torch.matmul(activation[j].T, activation[j + 1]),
+                    torch.linalg.inv(torch.matmul(activation[j + 1].T, activation[j + 1]))
+                )
+                R_stars[j] = R_star
+
+            EVs_rec = {}
+            for i in range(len(activation)-2):
+                # Start with the activations at layer -2.
+                rec = activation[-2].clone()
+                for j in range(len(activation) - 2, i, -1):
+                    rec = torch.matmul(rec, R_stars[j-1].T)
+
+                EVs_rec = compute_EVs(EVs_rec, rec, j-1)
+                log(EVs_rec[f'layer{j-1}'], f'{res_dir}/EVs_rec_{j-1}.txt')
+
     return loss, acc
