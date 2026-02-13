@@ -118,7 +118,7 @@ def compute_EVs(EVs, obs, i):
     # -- compute explained variance
     eigs = torch.linalg.eigvalsh(cov)
     total_var = sum(eigs)
-    EVs[f'layer{i + 1}'] = [(eig / total_var).item() for eig in reversed(list(eigs))]
+    EVs[f'layer{i}'] = [(eig / total_var).item() for eig in reversed(list(eigs))]
 
     return EVs
 
@@ -167,14 +167,12 @@ def stats(test_x, test_label, train_loader, model, loss_func, res_dir, params, B
             log(dW_oja_norm, f'{res_dir}/dW_oja_norm.txt')
             log(dW_norm, f'{res_dir}/dW_norm.txt')
 
-        # -- compute explained variance (EV) for hidden activations
-        EVs = {}
-        for i, y_ in enumerate(activation[1:-1]):
-            EVs = compute_EVs(EVs, y_, i)
-
-        # -- store EVs
-        for i, EV in enumerate(EVs.values()):
-            log(EV, f'{res_dir}/EVs_{i + 1}.txt')
+        # -- compute and store activation EVs
+        if save_dist:
+            EVs = {}
+            for i, y_ in enumerate(activation[1:-1], start=1):
+                EVs = compute_EVs(EVs, y_, i)
+                log(EVs[f'layer{i}'], f'{res_dir}/EVs_{i}.txt')
 
         '''
         log([y_.norm(dim=1).mean().item() for y_ in [*y, F.softmax(logits, dim=1)]], f'{res_dir}/y_norm.txt')
