@@ -146,6 +146,11 @@ def stats(test_x, test_label, train_loader, model, loss_func, res_dir, params, B
         activation = [*y, F.softmax(logits, dim=1)]
         W = {k: v for k, v in params.items() if 'fd' in k}
 
+        """ residual error """
+        if False:
+            log([((activation[i] - torch.matmul(activation[i+1], w)).norm(dim=1) ** 2).mean().cpu().item()
+                 for i, w in enumerate(W.values())], f'{res_dir}/res_err.txt')
+
         """ Compute update magnitudes """
         if True:
             # -- error signal
