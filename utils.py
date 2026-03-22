@@ -99,6 +99,52 @@ def e_y_func(x, label, model, params, W, Beta):
     return e_sym, [*y, F.softmax(logits, dim=1)]
 
 
+def store_reconstructions_layer9(activation, x, W, res_dir, bc_idx, rec_mode='R'):
+    """Save selected MNIST inputs and layer 9 reconstructions as PNG and NumPy files."""
+    from matplotlib.image import imsave
+
+    if rec_mode not in ('R', 'W'):
+        raise ValueError("Unknown reconstruction mode, only 'W' and 'R' accepted")
+
+    # -- samples used in Figures 2c and 3
+    sample_indices = [7, 13, 2, 12, 48, 27, 82, 29, 47, 26]
+    sample_indices = [idx for idx in sample_indices if idx < x.size(0)]
+    if not sample_indices:
+        return
+
+    layer = 9
+    y_rec = activation[layer].clone()
+
+    if rec_mode == 'R':  # optimal linear reconstruction
+        for i in reversed(range(layer)):
+            Hl = activation[i].T.clone()
+            Hl1 = activation[i + 1].T.clone()
+            R_star = torch.matmul(torch.matmul(Hl, Hl1.T), torch.linalg.inv(torch.matmul(Hl1, Hl1.T)))
+            y_rec = torch.matmul(R_star, y_rec.T).T
+
+    else:  # transposed weights, excluding the classifier
+        for key in reversed(list(W)[:-1]):
+            y_rec = torch.matmul(W[key].T, y_rec.T).T
+
+    y_rec = y_rec.reshape(x.size(0), 28, 28)
+    inputs = x[sample_indices].detach().cpu().numpy()
+    reconstructions = y_rec[sample_indices].detach().cpu().numpy()
+
+    # -- save images and raw arrays
+    orig_dir = os.path.join(res_dir, 'original_digits')
+    rec_dir = os.path.join(res_dir, 'reconstructed_digits')
+    os.makedirs(orig_dir, exist_ok=True)
+    os.makedirs(rec_dir, exist_ok=True)
+    prefix = f'reconstruction_layer9_{rec_mode}_{bc_idx}'
+
+    for idx, original, rec in zip(sample_indices, inputs, reconstructions):
+        imsave(os.path.join(orig_dir, f'input_{bc_idx}_{idx}.png'), original[0], cmap='gray')
+        imsave(os.path.join(rec_dir, f'{prefix}_{idx}.png'), rec, cmap='gray', vmin=0, vmax=1)
+
+    np.save(os.path.join(orig_dir, f'input_{bc_idx}.npy'), inputs)
+    np.save(os.path.join(rec_dir, f'{prefix}.npy'), reconstructions)
+
+
 def compute_EVs(EVs, obs, i):
     """
         Compute explained variance (EV) for each set of observations.
@@ -180,6 +226,11 @@ def stats(test_x, test_label, train_loader, model, loss_func, res_dir, params, B
 
         # -- compute and store activation EVs
         if save_dist:
+            # -- reconstruct digits from the ninth hidden layer
+            if model.L == 9 and x.shape[1:] == (1, 28, 28):
+                for rec_mode in ('R', 'W'):
+                    store_reconstructions_layer9(activation, x, W, res_dir, bc_idx, rec_mode)
+
             EVs = {}
             for i, y_ in enumerate(activation[1:-1], start=1):
                 EVs = compute_EVs(EVs, y_, i)
