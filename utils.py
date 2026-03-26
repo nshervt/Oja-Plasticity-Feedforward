@@ -193,7 +193,7 @@ def stats(test_x, test_label, train_loader, model, loss_func, res_dir, params, B
         W = {k: v for k, v in params.items() if 'fd' in k}
 
         """ residual error """
-        if False:
+        if True:
             log([((activation[i] - torch.matmul(activation[i+1], w)).norm(dim=1) ** 2).mean().cpu().item()
                  for i, w in enumerate(W.values())], f'{res_dir}/res_err.txt')
 
@@ -219,9 +219,9 @@ def stats(test_x, test_label, train_loader, model, loss_func, res_dir, params, B
             log(dW_norm, f'{res_dir}/dW_norm.txt')
 
         """ signal norms """
-        if False:
+        if True:
             log([y_.norm(dim=1).mean().item() for y_ in activation], f'{res_dir}/y_norm.txt')
-        if False:
+        if True:
             log([e_.norm(dim=1).mean().item() for e_ in e], f'{res_dir}/e_norm.txt')
 
         # -- compute and store activation EVs
