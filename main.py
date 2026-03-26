@@ -113,25 +113,20 @@ class Train:
         # -- data settings
         transform = transforms.Compose([transforms.Resize((args.dim, args.dim)), transforms.ToTensor()])
 
-        if os.path.exists('../../data'):
-            data_dir = '../../data'
-        elif os.path.exists('../MetaPlasticity/data'):
-            data_dir = '../MetaPlasticity/data'
-        else:
-            raise ValueError('data directory not found')
+        data_dir = './data'
 
         if args.database == 'CIFAR10':
             in_channel = 3
-            dataset_train = datasets.CIFAR10(data_dir, train=True, download=False, transform=transform)
-            dataset_test = datasets.CIFAR10(data_dir, train=False, download=False, transform=transform)
+            dataset_train = datasets.CIFAR10(data_dir, train=True, download=True, transform=transform)
+            dataset_test = datasets.CIFAR10(data_dir, train=False, download=True, transform=transform)
         elif args.database == 'FashionMNIST':
             in_channel = 1
-            dataset_train = datasets.FashionMNIST(data_dir, train=True, download=False, transform=transform)
-            dataset_test = datasets.FashionMNIST(data_dir, train=False, download=False, transform=transform)
+            dataset_train = datasets.FashionMNIST(data_dir, train=True, download=True, transform=transform)
+            dataset_test = datasets.FashionMNIST(data_dir, train=False, download=True, transform=transform)
         elif args.database == 'MNIST':
             in_channel = 1
-            dataset_train = datasets.MNIST(data_dir, train=True, download=False, transform=transform)
-            dataset_test = datasets.MNIST(data_dir, train=False, download=False, transform=transform)
+            dataset_train = datasets.MNIST(data_dir, train=True, download=True, transform=transform)
+            dataset_test = datasets.MNIST(data_dir, train=False, download=True, transform=transform)
         else:
             raise ValueError(f'Unknown database: {args.database}')
 
