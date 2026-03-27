@@ -188,7 +188,7 @@ def stats(test_x, test_label, train_loader, model, loss_func, res_dir, params, B
 
     with torch.no_grad():
 
-        # -- compute activations
+        # -- fetch activations
         activation = [*y, F.softmax(logits, dim=1)]
         W = {k: v for k, v in params.items() if 'fd' in k}
 
