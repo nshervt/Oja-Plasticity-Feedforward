@@ -1,7 +1,6 @@
 import os
 import copy
 import torch
-import pickle
 import argparse
 import warnings
 import datetime
@@ -15,7 +14,7 @@ from torchvision import datasets, transforms
 from torch.utils.data.sampler import SubsetRandomSampler
 
 from optim import MyOptimizer, generic_rule
-from utils import log, measure_angle, stats
+from utils import log, stats
 
 warnings.simplefilter(action='ignore', category=UserWarning)
 

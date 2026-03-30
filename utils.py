@@ -1,5 +1,4 @@
 import os
-import re
 import torch
 
 import numpy as np
@@ -7,8 +6,6 @@ import sys
 # from torchviz import make_dot
 from torch.nn import functional as F
 from torch.nn.utils import stateless
-from sklearn.metrics.pairwise import cosine_similarity
-from scipy.stats import kurtosis, skew
 from contextlib import contextmanager
 
 
