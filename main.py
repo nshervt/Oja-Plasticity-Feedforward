@@ -135,7 +135,7 @@ class Train:
         self.test_loader = DataLoader(dataset_test, batch_size=args.n_test, sampler=test_sampler)
         self.test_x, self.test_label = next(iter(self.test_loader))
 
-        # todo: #-- processor params
+        # -- processor params
         self.device = args.device
 
         # -- load model
