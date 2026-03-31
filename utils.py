@@ -245,13 +245,13 @@ def stats(test_x, test_label, train_loader, model, loss_func, res_dir, params, B
                 R_stars[j] = R_star
 
             EVs_rec = {}
-            for i in range(len(activation)-2):
+            for i in range(len(activation) - 2):
                 # Start with the activations at layer -2.
                 rec = activation[-2].clone()
                 for j in range(len(activation) - 2, i, -1):
                     rec = torch.matmul(rec, R_stars[j-1].T)
 
-                EVs_rec = compute_EVs(EVs_rec, rec, j-1)
+                EVs_rec = compute_EVs(EVs_rec, rec, j - 1)
                 log(EVs_rec[f'layer{j-1}'], f'{res_dir}/EVs_rec_{j-1}.txt')
 
     return loss, acc
