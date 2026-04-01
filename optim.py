@@ -48,7 +48,7 @@ def generic_rule(activation, e, params, feedback, Theta, vec, fbk):
             if '9' in vec:
                 if 'Linear' in p.classname:
                     p.update -= Theta[2] * (torch.matmul(activation[i + 1].T, activation[i]) -
-                                           torch.matmul(torch.matmul(activation[i + 1].T, activation[i + 1]), p))
+                                            torch.matmul(torch.matmul(activation[i + 1].T, activation[i + 1]), p))
                 elif 'Conv2d' in p.classname:
                     pass  # todo: add Oja for conv layers
 

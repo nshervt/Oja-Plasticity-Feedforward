@@ -342,8 +342,8 @@ def check_args(args):
     FashionMNIST F_BP test:     theta_0, theta_9, theta_2 = 0.0119 , -0.00   , 0.
     MNIST F_BP test:            theta_0, theta_9, theta_2 = 0.0119 , -0.00   , 0.
     MNIST F_0 test:             theta_0, theta_9, theta_2 = 0.0029 , -0.00   , 0.
-    MNIST F_eHebb test:         theta_0, theta_9, theta_2 = 
-    MNIST F_Oja test:           theta_0, theta_9, theta_2 = 
+    MNIST F_eHebb test:         theta_0, theta_9, theta_2 =
+    MNIST F_Oja test:           theta_0, theta_9, theta_2 =
     MNIST F_bio test:           theta_0, theta_9, theta_2 = 0.011  , -0.05   , -0.005
     MNIST DFA F0 test:          theta_0, theta_9, theta_2 = 0.0021 , -0.00   , 0.
     """
