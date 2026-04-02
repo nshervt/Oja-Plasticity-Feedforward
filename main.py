@@ -264,16 +264,12 @@ class Train:
 
 def parse_args():
     """
-        Parses the input arguments for the meta-learning model.
+        Parse training arguments.
 
-    The function creates an argument parser with various input parameters for
-    the model. These parameters include processor, data, training, log, and
-    model parameters. After parsing the input arguments, the function sets up
-    the storage and GPU settings and returns the validated input arguments
-    using :func:`check_args`.
+    Read the model, dataset, training, feedback, and plasticity settings.
+    Select the device and save the settings in the results directory.
 
-    :return: args: (argparse.Namespace) The validated input arguments for the
-    model.
+    :return: argparse.Namespace: Training settings for the feedforward model.
     """
     desc = "Pytorch implementation of feedback alignment."
     parser = argparse.ArgumentParser(description=desc)

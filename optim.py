@@ -7,11 +7,8 @@ def generic_rule(activation, e, params, feedback, Theta, vec, fbk):
     """
         Plasticity rule
 
-    This function receives the network weights as input and updates them.
-    It's worth noting that the weights provided are a cloned copy of the
-    model's parameters. Additionally, for model evaluation purposes, use
-    :meth:'torch.nn.utils._stateless' to replace the module parameters with
-    the cloned copy.
+    Update the cloned weights in ``params``. The model uses these weights
+    during evaluation via :func:`torch.nn.utils.stateless.functional_call`.
 
     :param activation: (list) model activations,
     :param e: (list) modulatory signals,
@@ -74,7 +71,7 @@ def generic_rule(activation, e, params, feedback, Theta, vec, fbk):
 class MyOptimizer:
     def __init__(self, update_rule, vec, fbk, Theta):
         """
-            Initialize the optim
+            Initialize the optimizer.
 
         :param update_rule: (function) weight update function,
         :param vec: (list) vector of plasticity rule indices. It determines which plasticity
@@ -82,7 +79,7 @@ class MyOptimizer:
         :param fbk: (str) the type of feedback matrix used in the model:
             1) 'sym', which indicates that the feedback matrix is symmetric;
             2) 'fix', which indicates that the feedback matrix is a fixed random matrix.)
-        :param Theta: meta-parameters
+        :param Theta: (list) Plasticity coefficients.
         """
         self.update_rule = update_rule
         self.vec = vec
@@ -131,7 +128,8 @@ class MyOptimizer:
 
     def __call__(self, params, logits, label, activation, Beta):
         """
-            One step update of the inner-loop (derived formulation).
+            Apply one weight update.
+
         :param params: model parameters
         :param logits: unnormalized prediction values
         :param label: target class

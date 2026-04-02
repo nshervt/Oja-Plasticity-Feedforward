@@ -56,13 +56,10 @@ def graph_visualizer(logits, params, res_dir, name):
 @contextmanager
 def my_profiler(function_name='.', quit_code=True):
     """
-        Context manager for profiling the meta-learning model.
+        Profile a code block.
 
-    This function is used to profile the meta-learning model. It uses the
-    `torch.autograd.profiler.profile` function to profile the model and
-    prints the results to the console.
-
-    :
+    :param function_name: (str) Label for the profiling output.
+    :param quit_code: (bool) Exit after printing results. Defaults to True.
     """
     # -- print profiling header
     print(f'\nProfiling {function_name} . . .\n')
