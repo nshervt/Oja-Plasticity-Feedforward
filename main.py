@@ -44,6 +44,7 @@ class MyModel(nn.Module):
         :param dim: (int) Input dimension.
         :param in_channel: (int) Number of input channels.
         :param out_dim: (int) Output dimension.
+        :param hidden_dims: (list) Number of units in each hidden layer.
         """
         super(MyModel, self).__init__()
 
@@ -164,7 +165,9 @@ class Train:
         convolution and pooling attributes for its variables. For module naming
         conventions see :meth:`MyModel.__init__`.
 
-        :param args: (argparse.Namespace) The command-line arguments.
+        :param dim: (int) Input image side length in pixels.
+        :param in_channel: (int) Number of input channels.
+        :param hidden_dims: (list) Number of units in each hidden layer.
         :return: model
         """
         # -- init model
