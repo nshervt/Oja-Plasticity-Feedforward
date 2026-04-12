@@ -285,10 +285,13 @@ def parse_args():
     parser.add_argument('--seed', type=int, default=5, help='Random seed.')
     parser.add_argument('--epochs', type=int, default=1, help='Number of training epochs.')
     parser.add_argument('--batch_size', type=int, default=1, help='Number of data points per training batch.')
-    parser.add_argument('--n_train', type=int, default=5110, help='.')
-    parser.add_argument('--n_test', type=int, default=100, help='.')
+    parser.add_argument('--n_train', type=int, default=5110,
+                        help='Number of samples in the training subset.')
+    parser.add_argument('--n_test', type=int, default=100,
+                        help='Number of samples in the fixed test batch.')
     parser.add_argument('--database', type=str, default='CIFAR10', help='Training database.')
-    parser.add_argument('--dim', type=int, default=32, help='.')
+    parser.add_argument('--dim', type=int, default=32,
+                        help='Side length of resized images in pixels.')
     parser.add_argument('--init_method', type=str, default='xavier', help='Weight initialization method.')
 
     # -- set plasticity rules
@@ -302,8 +305,10 @@ def parse_args():
     parser.add_argument('--Theta', nargs='*', default=[0.01], help='Plasticity hyper-parameters.')
 
     # -- set save directory
-    parser.add_argument('--test_name', type=str, default='', help='.')
-    parser.add_argument('--test_sub_name', type=str, default='', help='.')
+    parser.add_argument('--test_name', type=str, default='',
+                        help='Experiment directory under ./results/.')
+    parser.add_argument('--test_sub_name', type=str, default='',
+                        help='Optional subdirectory under --test_name.')
 
     args = parser.parse_args()
 
