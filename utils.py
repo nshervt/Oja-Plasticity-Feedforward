@@ -22,16 +22,6 @@ def normalize_vec(vector):
     return vector / torch.linalg.norm(vector)
 
 
-def measure_angle(v1, v2):
-    """
-        Compute angle between two vectors.
-    """
-    n1 = normalize_vec(v1.squeeze())
-    n2 = normalize_vec(v2.squeeze())
-
-    return np.nan_to_num((torch.acos(torch.einsum('i, i -> ', n1, n2)) * 180 / torch.pi).cpu().numpy())
-
-
 def graph_visualizer(logits, params, res_dir, name):
     """
         Visualize computation graph.
