@@ -149,7 +149,6 @@ class Train:
         self.fbk = args.fbk
         self.OptimAdpt = MyOptimizer(generic_rule, args.vec, self.fbk, args.Theta)
         self.loss_func = nn.CrossEntropyLoss()
-        self.vec = args.vec
         self.Theta = args.Theta
 
         # -- logging settings
@@ -252,10 +251,13 @@ class Train:
                 self.OptimAdpt(params, logits, label, y, self.model.Beta)
 
                 # -- stats
-                loss, acc = stats(self.test_x, self.test_label, self.train_loader, self.model, self.loss_func, self.res_dir, params,
-                                  self.model.Beta, bc_idx, self.Theta, self.vec, self.fbk, x, label,
-                                  bc_idx == len(self.train_loader) - 1, self.device, self.OptimAdpt,
-                                  log_stats=self.log_stats)
+                loss, acc = stats(
+                    self.test_x, self.test_label, self.model, self.loss_func,
+                    self.res_dir, params, self.model.Beta, bc_idx, self.Theta,
+                    save_dist=(bc_idx == len(self.train_loader) - 1),
+                    device=self.device, OptimAdpt=self.OptimAdpt,
+                    log_stats=self.log_stats,
+                )
                 if bc_idx % 50 == 0:
                     print(f'Iteration {bc_idx}: loss = {loss}, acc = {acc} ')
 

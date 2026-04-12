@@ -163,8 +163,8 @@ def compute_EVs(EVs, obs, i):
     return EVs
 
 
-def stats(test_x, test_label, train_loader, model, loss_func, res_dir, params, Beta, bc_idx, Theta, vec, fbk, x, label,
-          save_dist, device, OptimAdpt, log_stats=True):
+def stats(test_x, test_label, model, loss_func, res_dir, params, Beta, bc_idx,
+          Theta, save_dist, device, OptimAdpt, log_stats=True):
     """
         Compute test loss and accuracy.
 
