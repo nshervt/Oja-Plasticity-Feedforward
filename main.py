@@ -156,6 +156,7 @@ class Train:
         # -- logging settings
         self.res_dir = args.res_dir
         self.test_name = args.test_name
+        self.log_stats = bool(args.log_stats)
 
     def load_model(self, dim, in_channel, hidden_dims):
         """
@@ -255,7 +256,8 @@ class Train:
                 # -- stats
                 loss, acc = stats(self.test_x, self.test_label, self.train_loader, self.model, self.loss_func, self.res_dir, params,
                                   self.model.Beta, bc_idx, self.Theta, self.vec, self.fbk, x, label,
-                                  bc_idx == len(self.train_loader) - 1, self.device, self.OptimAdpt)
+                                  bc_idx == len(self.train_loader) - 1, self.device, self.OptimAdpt,
+                                  log_stats=self.log_stats)
                 if bc_idx % 50 == 0:
                     print(f'Iteration {bc_idx}: loss = {loss}, acc = {acc} ')
 
@@ -303,6 +305,11 @@ def parse_args():
 
     # -- set plasticity params
     parser.add_argument('--Theta', nargs='*', default=[0.01], help='Plasticity hyper-parameters.')
+
+    # -- logging settings
+    parser.add_argument('--log_stats', type=int, choices=(0, 1), default=1,
+                        help='Save extra statistics and reconstructions (1, '
+                             'default) or only loss and accuracy (0).')
 
     # -- set save directory
     parser.add_argument('--test_name', type=str, default='',

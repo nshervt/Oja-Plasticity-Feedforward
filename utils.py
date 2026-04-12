@@ -164,9 +164,11 @@ def compute_EVs(EVs, obs, i):
 
 
 def stats(test_x, test_label, train_loader, model, loss_func, res_dir, params, Beta, bc_idx, Theta, vec, fbk, x, label,
-          save_dist, device, OptimAdpt):
+          save_dist, device, OptimAdpt, log_stats=True):
     """
-        Compute statistics for the model.
+        Compute test loss and accuracy.
+
+    Log additional statistics and reconstructions when log_stats is enabled.
     """
     x, label = test_x.to(device), test_label.to(device)
 
@@ -179,6 +181,8 @@ def stats(test_x, test_label, train_loader, model, loss_func, res_dir, params, B
 
     # -- loss
     loss = loss_func(logits, label.ravel())
+    if not log_stats:
+        return loss, acc
 
     with torch.no_grad():
 
@@ -187,36 +191,33 @@ def stats(test_x, test_label, train_loader, model, loss_func, res_dir, params, B
         W = {k: v for k, v in params.items() if 'fd' in k}
 
         # -- residual error
-        if True:
-            log([((activation[i] - torch.matmul(activation[i+1], w)).norm(dim=1) ** 2).mean().cpu().item()
-                 for i, w in enumerate(W.values())], f'{res_dir}/res_err.txt')
+        log([((activation[i] - torch.matmul(activation[i+1], w)).norm(dim=1) ** 2).mean().cpu().item()
+             for i, w in enumerate(W.values())], f'{res_dir}/res_err.txt')
+
+        # -- error signal
+        feedback = {k: v for k, v in params.items() if 'fk' in k}
+        e = OptimAdpt.error_signal(logits, label, y, feedback, Beta)
 
         # -- compute update magnitudes
-        if True:
-            # -- error signal
-            feedback = {k: v for k, v in params.items() if 'fk' in k}
-            e = OptimAdpt.error_signal(logits, label, y, feedback, Beta)
-        if True:
-            dW_BP_norm, dW_oja_norm, dW_norm = [], [], []
-            for i, w_ in enumerate(W.values()):
-                dW_BP = torch.matmul(e[i + 1].T, activation[i])
-                dW_oja = (torch.matmul(activation[i + 1].T, activation[i]) -
-                          torch.matmul(torch.matmul(activation[i + 1].T, activation[i + 1]), w_))
-                dW = - Theta[0] * dW_BP - Theta[2] * dW_oja
+        oja_coeff = Theta[2] if len(Theta) > 2 else 0.0
+        dW_BP_norm, dW_oja_norm, dW_norm = [], [], []
+        for i, w_ in enumerate(W.values()):
+            dW_BP = torch.matmul(e[i + 1].T, activation[i])
+            dW_oja = (torch.matmul(activation[i + 1].T, activation[i]) -
+                      torch.matmul(torch.matmul(activation[i + 1].T, activation[i + 1]), w_))
+            dW = - Theta[0] * dW_BP - oja_coeff * dW_oja
 
-                dW_BP_norm.append(abs(Theta[0]) * torch.norm(dW_BP).item())
-                dW_oja_norm.append(abs(Theta[2]) * torch.norm(dW_oja).item())
-                dW_norm.append(torch.norm(dW).item())
+            dW_BP_norm.append(abs(Theta[0]) * torch.norm(dW_BP).item())
+            dW_oja_norm.append(abs(oja_coeff) * torch.norm(dW_oja).item())
+            dW_norm.append(torch.norm(dW).item())
 
-            log(dW_BP_norm, f'{res_dir}/dW_BP_norm.txt')
-            log(dW_oja_norm, f'{res_dir}/dW_oja_norm.txt')
-            log(dW_norm, f'{res_dir}/dW_norm.txt')
+        log(dW_BP_norm, f'{res_dir}/dW_BP_norm.txt')
+        log(dW_oja_norm, f'{res_dir}/dW_oja_norm.txt')
+        log(dW_norm, f'{res_dir}/dW_norm.txt')
 
         # -- signal norms
-        if True:
-            log([y_.norm(dim=1).mean().item() for y_ in activation], f'{res_dir}/y_norm.txt')
-        if True:
-            log([e_.norm(dim=1).mean().item() for e_ in e], f'{res_dir}/e_norm.txt')
+        log([y_.norm(dim=1).mean().item() for y_ in activation], f'{res_dir}/y_norm.txt')
+        log([e_.norm(dim=1).mean().item() for e_ in e], f'{res_dir}/e_norm.txt')
 
         # -- compute and store activation EVs
         if save_dist:
