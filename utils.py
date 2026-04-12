@@ -186,12 +186,12 @@ def stats(test_x, test_label, train_loader, model, loss_func, res_dir, params, B
         activation = [*y, F.softmax(logits, dim=1)]
         W = {k: v for k, v in params.items() if 'fd' in k}
 
-        """ residual error """
+        # -- residual error
         if True:
             log([((activation[i] - torch.matmul(activation[i+1], w)).norm(dim=1) ** 2).mean().cpu().item()
                  for i, w in enumerate(W.values())], f'{res_dir}/res_err.txt')
 
-        """ Compute update magnitudes """
+        # -- compute update magnitudes
         if True:
             # -- error signal
             feedback = {k: v for k, v in params.items() if 'fk' in k}
@@ -212,7 +212,7 @@ def stats(test_x, test_label, train_loader, model, loss_func, res_dir, params, B
             log(dW_oja_norm, f'{res_dir}/dW_oja_norm.txt')
             log(dW_norm, f'{res_dir}/dW_norm.txt')
 
-        """ signal norms """
+        # -- signal norms
         if True:
             log([y_.norm(dim=1).mean().item() for y_ in activation], f'{res_dir}/y_norm.txt')
         if True:
@@ -230,7 +230,7 @@ def stats(test_x, test_label, train_loader, model, loss_func, res_dir, params, B
                 EVs = compute_EVs(EVs, y_, i)
                 log(EVs[f'layer{i}'], f'{res_dir}/EVs_{i}.txt')
 
-            """ compute reconstructed activation EVs """
+            # -- compute reconstructed activation EVs
             R_stars = {}
             for j in range(len(activation) - 1):
                 # Compute the closed-form solution:
