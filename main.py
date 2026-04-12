@@ -278,7 +278,8 @@ def parse_args():
     parser = argparse.ArgumentParser(description=desc)
 
     # -- set model params
-    parser.add_argument('--hidden_dims', type=int, nargs='+', help='List of hidden dimensions')
+    parser.add_argument('--hidden_dims', type=int, nargs='+', required=True,
+                        help='Units per hidden layer, e.g. 170 130 100 70.')
 
     # -- set processor params
     parser.add_argument('--gpu_mode', type=int, default=1, help='Accelerate the script using GPU.')
