@@ -274,7 +274,7 @@ def parse_args():
 
     :return: argparse.Namespace: Training settings for the feedforward model.
     """
-    desc = "Pytorch implementation of feedback alignment."
+    desc = "PyTorch implementation of Oja's rule in feedforward neural networks."
     parser = argparse.ArgumentParser(description=desc)
 
     # -- set model params
