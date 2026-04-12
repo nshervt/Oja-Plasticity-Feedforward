@@ -335,21 +335,7 @@ def check_args(args):
         os.makedirs(args.res_dir)
 
     # -- turn thetas into floats
-    """
-    FashionMNIST F_Oja test:    theta_0, theta_9, theta_2 = 0.005  , -0.00   , 0.0007
-    FashionMNIST F0 test:       theta_0, theta_9, theta_2 = 0.0018 , -0.00   , 0.
-    FashionMNIST F_BP test:     theta_0, theta_9, theta_2 = 0.0119 , -0.00   , 0.
-    MNIST F_BP test:            theta_0, theta_9, theta_2 = 0.0119 , -0.00   , 0.
-    MNIST F_0 test:             theta_0, theta_9, theta_2 = 0.0029 , -0.00   , 0.
-    MNIST F_eHebb test:         theta_0, theta_9, theta_2 =
-    MNIST F_Oja test:           theta_0, theta_9, theta_2 =
-    MNIST F_bio test:           theta_0, theta_9, theta_2 = 0.011  , -0.05   , -0.005
-    MNIST DFA F0 test:          theta_0, theta_9, theta_2 = 0.0021 , -0.00   , 0.
-    """
     args.Theta = [float(item) for item in args.Theta]
-
-    # args.Theta =[0.08 , -0.00   , 0.]  # F_FA
-    # args.Theta =[0.01, 0, -0.0040]  # F_Oja
 
     # -- store settings
     with open(f'{args.res_dir}/args.txt', 'w') as fp:
