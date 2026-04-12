@@ -202,13 +202,11 @@ class Train:
                 if self.init_method == 'naive':
                     torch.nn.init.normal_(m.weight, 0, 0.01)
                 else:
-                    # torch.nn.init.orthogonal_(m.weight)
                     torch.nn.init.xavier_uniform(m.weight)
             elif isinstance(m, torch.nn.Conv2d):
                 if self.init_method == 'naive':
                     torch.nn.init.normal_(m.weight, 0, 0.01)
                 else:
-                    # torch.nn.init.orthogonal_(m.weight)
                     torch.nn.init.xavier_uniform(m.weight)
 
         # -- enforce symmetric feedback initialization when backprop is training
