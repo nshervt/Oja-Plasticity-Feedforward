@@ -48,7 +48,6 @@ class MyModel(nn.Module):
         """
         super(MyModel, self).__init__()
 
-        self.dim = dim
         self.L = len(hidden_dims)
 
         # -- activation functions
@@ -155,7 +154,6 @@ class Train:
 
         # -- logging settings
         self.res_dir = args.res_dir
-        self.test_name = args.test_name
         self.log_stats = bool(args.log_stats)
 
     def load_model(self, dim, in_channel, hidden_dims):
