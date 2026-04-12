@@ -15,13 +15,6 @@ def log(data, filename, mode='a'):
         f.writelines('\n')
 
 
-def normalize_vec(vector):
-    """
-        normalize input vector.
-    """
-    return vector / torch.linalg.norm(vector)
-
-
 def graph_visualizer(logits, params, res_dir, name):
     """
         Visualize computation graph.
