@@ -81,18 +81,6 @@ def my_profiler(function_name='.', quit_code=True):
         print(f'\nFinished profiling {function_name} . . . . . . . . . . . . . .')
 
 
-def e_y_func(x, label, model, params, W, Beta):
-    # -- compute activations
-    y, logits = stateless.functional_call(model, params, x)
-
-    # -- compute errors (BP)
-    e_sym = [F.softmax(logits) - F.one_hot(label, num_classes=logits.shape[1])]
-    for y_, i in zip(reversed(y), reversed(list(W))):
-        e_sym.insert(0, torch.matmul(e_sym[0], W[i]) * (1 - torch.exp(-Beta * y_)))
-
-    return e_sym, [*y, F.softmax(logits, dim=1)]
-
-
 def store_reconstructions_layer9(activation, x, W, res_dir, bc_idx, rec_mode='R'):
     """Save selected MNIST inputs and layer 9 reconstructions as PNG and NumPy files."""
     from matplotlib.image import imsave
