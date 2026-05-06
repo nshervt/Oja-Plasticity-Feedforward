@@ -69,7 +69,19 @@ def my_profiler(function_name='.', quit_code=True):
 
 
 def store_reconstructions_layer9(activation, x, W, res_dir, bc_idx, rec_mode='R'):
-    """Save selected MNIST inputs and layer 9 reconstructions as PNG and NumPy files."""
+    """
+        Save layer 9 reconstructions.
+
+    Save selected inputs and reconstructions as PNG and NumPy files.
+
+    :param activation: (list) Layer activations, starting with the input.
+    :param x: (torch.Tensor) Images of shape (batch, 1, 28, 28).
+    :param W: (dict) Forward weights in layer order, including the classifier.
+    :param res_dir: (str) Output directory.
+    :param bc_idx: (int) Batch index used in filenames.
+    :param rec_mode: (str) Use optimal linear maps ('R', default) or
+        transposed forward weights ('W').
+    """
     from matplotlib.image import imsave
 
     if rec_mode not in ('R', 'W'):
