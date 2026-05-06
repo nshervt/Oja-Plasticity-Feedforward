@@ -128,16 +128,13 @@ def store_reconstructions_layer9(activation, x, W, res_dir, bc_idx, rec_mode='R'
 
 def compute_EVs(EVs, obs, i):
     """
-        Compute explained variance (EV) for each set of observations.
+        Compute explained variance ratios.
 
-    This function constructs a covariance matrix for each set of observations
-    and computes the explained variance (EV).
-
-    :param EVs: (dict) set of explained variances for different layer
-    :param obs: (torch.Tensor) observations
-    :param i: (int) layer index
-
-    :return: None
+    :param EVs: (dict) Layerwise ratios to update in place.
+    :param obs: (torch.Tensor) Observations of shape (samples, features).
+    :param i: (int) Layer index.
+    :return: dict: The updated EVs dictionary with each covariance
+        eigenvalue divided by the total variance.
     """
     # -- compute covariance matrix
     cov = torch.cov(obs.T)
