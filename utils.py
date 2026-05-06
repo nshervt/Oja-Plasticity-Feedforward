@@ -10,6 +10,13 @@ from contextlib import contextmanager
 
 
 def log(data, filename, mode='a'):
+    """
+        Log numeric values.
+
+    :param data: (array-like) Values to write on one line.
+    :param filename: (str) Path to the log file.
+    :param mode: (str) File mode. Defaults to append ('a').
+    """
     with open(filename, mode) as f:
         np.savetxt(f, np.array(data), newline=' ', fmt='%0.6f')
         f.writelines('\n')
