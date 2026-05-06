@@ -24,17 +24,14 @@ def log(data, filename, mode='a'):
 
 def graph_visualizer(logits, params, res_dir, name):
     """
-        Visualize computation graph.
+        Save the computation graph.
 
-    This function visualize the computation graph leading to the provided model
-    output (logits) in terms of the provided model parameters.
+    Requires make_dot from torchviz. Exits after saving the PDF.
 
-    :param logits: (torch.Tensor) The logits produced by the model.
-    :param params: (dict) The dictionary containing the model parameters.
-    :param res_dir: (str) The path to the directory to save the computation graph.
-    :param name: (str) The name of the computation graph.
-
-    :return: None
+    :param logits: (torch.Tensor) Model outputs before softmax.
+    :param params: (dict) Named model parameters.
+    :param res_dir: (str) Output directory.
+    :param name: (str) Suffix for the graph filename.
     """
     # -- render computation graph
     make_dot(logits, params=params).render(f'{res_dir}/comp_grph_{name}', format='pdf')
