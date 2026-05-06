@@ -153,6 +153,24 @@ def stats(test_x, test_label, model, loss_func, res_dir, params, Beta, bc_idx,
         Compute test loss and accuracy.
 
     Log additional statistics and reconstructions when log_stats is enabled.
+
+    :param test_x: (torch.Tensor) Fixed batch of test images.
+    :param test_label: (torch.Tensor) Class labels for the test images.
+    :param model: (nn.Module) Feedforward model to evaluate.
+    :param loss_func: (callable) Classification loss function.
+    :param res_dir: (str) Directory for statistics and reconstructions.
+    :param params: (dict) Current forward and feedback weights.
+    :param Beta: (float) Softplus parameter used to compute error signals.
+    :param bc_idx: (int) Current training batch index.
+    :param Theta: (list) Plasticity coefficients for the update norms.
+    :param save_dist: (bool) Save explained variance ratios for hidden
+        activations and their reconstructions. Also save reconstructed
+        images for nine hidden layers and 28 x 28 grayscale inputs.
+    :param device: (torch.device) Device for evaluation.
+    :param OptimAdpt: (MyOptimizer) Optimizer that computes error signals.
+    :param log_stats: (bool) Log residual errors, update norms and signal
+        norms. If False, skip all extra statistics and reconstructions.
+    :return: tuple: Test loss (torch.Tensor) and accuracy (float).
     """
     x, label = test_x.to(device), test_label.to(device)
 
