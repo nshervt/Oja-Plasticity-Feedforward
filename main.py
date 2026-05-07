@@ -1,3 +1,10 @@
+"""
+PyTorch implementation of Oja's rule in feedforward neural networks (v1.0)
+
+Author: Navid Shervani-Tabar
+Date : May 7, 2026, 9:12:17
+"""
+
 import os
 import copy
 import torch
