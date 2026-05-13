@@ -1,18 +1,4 @@
-Meta-plasticity project's results
+Oja's Plasticity Rule Overcomes Challenges of Training Neural Networks Under Biological Constraints
 ======================================
 
-This repository contains results from all figures in the meta-plasticity project.
-
-## Getting Started
-
-### Dependencies
-
-This implementation requires:
-
-* Python (>= 3.5)
-* NumPy (>= 1.18.1)
-* Seaborn (>= 0.11.2)
-* Matplotlib (>= 3.1.1)
-
-### How to run
-Run `Figs_performance.py`
+This repository contains a PyTorch implementation of the feedforward neural network experiments described in our [paper](https://arxiv.org/abs/2408.08408).
