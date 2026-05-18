@@ -92,3 +92,20 @@ Each run creates a timestamped directory under `results/bp/`, `results/bp_oja/`,
 * `loss.txt` and `acc.txt` record test loss and accuracy after each update.
 * With `--log_stats 1`, the script also saves residual errors, signal norms, and weight update norms after each update. It saves explained variance ratios at the end of each epoch.
 * With `--log_stats 1`, the 10-layer examples also save the original and reconstructed digits in `original_digits/` and `reconstructed_digits/`.
+
+## Citation
+
+If you use this code in your research, please cite our [preprint](https://arxiv.org/abs/2408.08408).
+
+```bibtex
+@article{shervani2024oja,
+  title   = {{Oja's} plasticity rule overcomes challenges of training neural networks under biological constraints},
+  author  = {Navid Shervani-Tabar and Marzieh Alireza Mirhoseini and Robert Rosenbaum},
+  journal = {arXiv preprint arXiv:2408.08408},
+  year    = {2024}
+}
+```
+
+## Questions
+
+For questions about the paper or the code, please [open an issue](https://github.com/nshervt/Oja-Plasticity-Feedforward/issues).
