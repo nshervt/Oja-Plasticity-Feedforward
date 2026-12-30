@@ -1,6 +1,11 @@
 Oja's Plasticity Rule Overcomes Challenges of Training Neural Networks Under Biological Constraints
 ======================================
 
+![Python](https://img.shields.io/badge/Python-3.9.18-3776AB?logo=python&logoColor=white)
+![PyTorch](https://img.shields.io/badge/PyTorch-2.2.0-EE4C2C?logo=pytorch&logoColor=white)
+[![License](https://img.shields.io/badge/License-CC%20BY%204.0-blue)](LICENSE)
+[![arXiv](https://img.shields.io/badge/arXiv-2408.08408-B31B1B?logo=arxiv&logoColor=white)](https://arxiv.org/abs/2408.08408)
+
 This repository contains a PyTorch implementation of the feedforward neural network experiments described in our [paper](https://arxiv.org/abs/2408.08408). We study whether Oja's rule helps deep networks learn to classify images when gradients vanish or weights are poorly initialized.
 
 We train networks using backpropagation (BP) or feedback alignment (FA), each with and without Oja's rule. In FA, the network propagates error signals through fixed random feedback connections.
